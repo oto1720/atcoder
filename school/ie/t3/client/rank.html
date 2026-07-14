@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ランキング | 小テストシステム</title>
+    <link rel="stylesheet" href="mystyle.css" type="text/css">
+</head>
+
+<body data-page="rank">
+    <div class="container wide">
+        <a class="back-link" href="index.html">← トップへ</a>
+        <h1>ランキング</h1>
+        <p class="lead">レート順のランキングです。レートは受験のたびに成績に応じて上下する持続的なスコア（初期値1500）。あなたの行はハイライトされます。</p>
+
+        <table class="data">
+            <thead>
+                <tr>
+                    <th>順位</th>
+                    <th>氏名</th>
+                    <th>レート</th>
+                    <th>ベストスコア</th>
+                    <th>ベストタイム</th>
+                </tr>
+            </thead>
+            <tbody id="rank-body"></tbody>
+        </table>
+        <p id="rank-empty" class="empty hide">読み込み中…</p>
+    </div>
+
+    <script src="myscript.js" defer></script>
+</body>
+
+</html>

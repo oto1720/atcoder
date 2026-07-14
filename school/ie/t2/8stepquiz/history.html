@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>解答履歴 / ランキング – StepQuiz</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --text:#1c2330; --sub:#5b677a;
+    --accent:#2563eb; --accent2:#16a34a; --border:#e2e8f0; --shadow:0 6px 24px rgba(20,30,60,.08);
+    --okbg:#dcfce7;
+  }
+  html[data-theme="dark"]{
+    --bg:#0f1420; --card:#1a2233; --text:#e8edf6; --sub:#9aa7bd;
+    --accent:#5b8cff; --accent2:#36d27a; --border:#2a3650; --shadow:0 6px 24px rgba(0,0,0,.4);
+    --okbg:#143524;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);transition:.25s}
+  header{display:flex;align-items:center;justify-content:space-between;padding:12px 22px;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+  .logo{font-weight:800}.logo span{color:var(--accent)}
+  a.back{color:var(--sub);text-decoration:none;font-size:.9rem}
+  .toggle{cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:20px;padding:5px 12px;font-size:.85rem}
+  .wrap{max-width:920px;margin:20px auto;padding:0 16px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px}
+  .tab{flex:1;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--card);cursor:pointer;font-weight:700}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  select,input[type=text]{padding:9px;border:1.5px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-size:.95rem}
+  button.go{border:none;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;border-radius:10px;padding:9px 18px;font-weight:700;cursor:pointer}
+  .count{margin:12px 0;font-weight:700;color:var(--sub)}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--border);text-align:center}
+  th{background:var(--bg);position:sticky;top:54px}
+  tr.full{background:var(--okbg)}
+  .namecell{display:inline-flex;align-items:center;gap:7px}
+  .dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+  .ranknum{font-weight:800;color:var(--accent)}
+  .medal{font-size:1.1rem}
+  .hide{display:none}
+  .qsel{font-size:.9rem}
+  h2{margin:.2em 0 .6em}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="index.html">← トップ</a>
+  <div class="logo">⚡ Step<span>Quiz</span></div>
+  <button class="toggle" id="themeBtn">🌙</button>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <div class="tab active" data-tab="search">📋 解答履歴・検索</div>
+    <div class="tab" data-tab="ranking">🏆 早打ちランキング</div>
+  </div>
+
+  <!-- 検索タブ -->
+  <div id="searchTab">
+    <div class="panel">
+      <div class="controls">
+        検索対象：
+        <select id="target">
+          <option value="all">すべて（学籍番号＋名前）</option>
+          <option value="studentId">学籍番号だけ</option>
+          <option value="studentName">名前だけ</option>
+          <option value="fullcorrect">全問正解者だけ</option>
+        </select>
+        <input type="text" id="keyword" placeholder="検索ワード（部分一致）">
+        <button class="go" id="searchBtn">🔍 検索</button>
+        <label style="font-size:.85rem;color:var(--sub)"><input type="checkbox" id="mineOnly"> 自分の履歴だけ</label>
+      </div>
+    </div>
+    <div class="count" id="searchCount"></div>
+    <div class="panel" style="overflow:auto"><div id="searchResult"></div></div>
+  </div>
+
+  <!-- ランキングタブ -->
+  <div id="rankingTab" class="hide">
+    <div class="panel">
+      <div class="controls">
+        種目：
+        <select id="rankMode">
+          <option value="total">5問合計が短い順</option>
+          <option value="one">1問が短い順</option>
+        </select>
+        <select id="rankQ" class="hide qsel">
+          <option value="0">Q1</option><option value="1">Q2</option><option value="2">Q3</option>
+          <option value="3">Q4</option><option value="4">Q5</option><option value="5">Q6</option>
+        </select>
+        <button class="go" id="rankBtn">🏁 表示</button>
+        <span style="font-size:.82rem;color:var(--sub)">※全問正解者のみを対象（早打ち判定）</span>
+      </div>
+    </div>
+    <div class="count" id="rankCount"></div>
+    <div class="panel" style="overflow:auto"><div id="rankResult"></div></div>
+  </div>
+</div>
+
+<script>
+/* テーマ */
+const root=document.documentElement, tbtn=document.getElementById('themeBtn');
+function applyTheme(t){root.setAttribute('data-theme',t);tbtn.textContent=t==='dark'?'☀️':'🌙';localStorage.setItem('sq_theme',t);}
+applyTheme(localStorage.getItem('sq_theme')||'light');
+tbtn.onclick=()=>applyTheme(root.getAttribute('data-theme')==='dark'?'light':'dark');
+
+/* ===== サンプルデータ（過去の解答記録を想定）===== */
+function rec(id,name,correct,laps,date){
+  return {client:{studentId:id,studentName:name,laptime:{q01:laps[0],q02:laps[1],q03:laps[2],q04:laps[3],q05:laps[4],q06:laps[5]}},
+          server:{correct,date}};
+}
+let DATA=[
+ rec('tl210001','赤コーダー先輩','6',[3.0,4.5,4.5,6.5,2.5,7.0],'2026-06-10 19:12:03'),
+ rec('tl210002','青木 さくら','6',[5.1,6.0,5.5,8.0,3.2,9.1],'2026-06-11 23:41:55'),
+ rec('tl210003','緑川 健','5',[4.0,5.5,7.0,6.0,4.0,10.2],'2026-06-12 09:05:10'),
+ rec('tl210004','水谷 あや','6',[6.2,7.1,6.0,9.0,2.0,8.4],'2026-06-12 13:22:48'),
+ rec('tl210005','黄島 太郎','4',[8.0,9.0,8.5,11.0,5.0,12.0],'2026-06-12 21:30:00'),
+ rec('tl210006','橙 ひかり','6',[4.4,5.0,5.2,7.0,3.0,6.6],'2026-06-13 10:48:21'),
+ rec('tl210007','灰田 まこと','3',[10.0,11.0,9.0,13.0,6.0,15.0],'2026-06-13 14:02:17'),
+ rec('tl210008','茶谷 みき','5',[5.5,6.5,6.8,7.5,3.5,9.9],'2026-06-14 08:11:40'),
+ rec('tl210009','福大 太郎','6',[4.8,5.3,5.0,7.2,2.8,7.7],'2026-06-14 12:34:05'),
+ rec('tl210010','九大 花子','6',[5.0,5.8,6.2,8.3,3.0,8.0],'2026-06-15 17:50:33'),
+ rec('tl210011','南 そら','4',[7.0,8.0,7.5,9.5,4.5,11.0],'2026-06-16 22:19:09'),
+ rec('tl210012','北野 れん','6',[3.8,4.9,4.8,6.8,2.6,7.2],'2026-06-17 10:00:00'),
+];
+/* 自分のリザルト（quiz.htmlが保存していれば取り込む）*/
+const mine=JSON.parse(localStorage.getItem('sq_lastResult')||'null');
+const MY_IDS=new Set();
+if(mine){ MY_IDS.add('（あなた）'); }
+
+/* 色レート（正解数と合計タイムから簡易算出）*/
+function rateOf(r){
+  const laps=r.client.laptime, t=['q01','q02','q03','q04','q05','q06'].reduce((s,k)=>s+(laps[k]||0),0);
+  return Math.round((+r.server.correct)/6*1900 + Math.max(0,120-t)*7);
+}
+function colorOf(rate){
+  const t=[[2800,'#ff0000','赤'],[2400,'#ff8000','橙'],[2000,'#c0c000','黄'],
+           [1600,'#0000ff','青'],[1200,'#00c0c0','水'],[800,'#008000','緑'],
+           [400,'#804000','茶'],[0,'#808080','灰']];
+  for(const [th,c,name] of t) if(rate>=th) return {color:c,name};
+}
+function nameCell(r){
+  const cl=colorOf(rateOf(r));
+  return `<span class="namecell"><span class="dot" style="background:${cl.color}"></span>
+          <b style="color:${cl.color}">${r.client.studentName}</b></span>`;
+}
+
+/* ===== タブ切替 ===== */
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  const isRank=t.dataset.tab==='ranking';
+  document.getElementById('searchTab').classList.toggle('hide',isRank);
+  document.getElementById('rankingTab').classList.toggle('hide',!isRank);
+});
+if(location.hash==='#ranking') document.querySelector('[data-tab="ranking"]').click();
+
+/* ===== 検索 ===== */
+function runSearch(){
+  const target=document.getElementById('target').value;
+  const kw=document.getElementById('keyword').value.trim();
+  const mineOnly=document.getElementById('mineOnly').checked;
+  let rows=DATA.filter(r=>{
+    const id=r.client.studentId||'', name=r.client.studentName||'', c=+r.server.correct;
+    if(mineOnly && name!=='福大 太郎') return false; // モック：自分=福大 太郎とみなす
+    if(target==='fullcorrect'){ if(c!==6) return false; if(!kw) return true; return id.includes(kw)||name.includes(kw); }
+    if(!kw) return true;
+    if(target==='studentId') return id.includes(kw);
+    if(target==='studentName') return name.includes(kw);
+    return id.includes(kw)||name.includes(kw);
+  });
+  document.getElementById('searchCount').textContent='該当 '+rows.length+' 件';
+  if(!rows.length){document.getElementById('searchResult').innerHTML='該当データはありません。';return;}
+  let h='<table><thead><tr><th>学籍番号</th><th>氏名（色レート）</th><th>正解数</th><th>レート</th><th>登録日時</th></tr></thead><tbody>';
+  rows.forEach(r=>{
+    const c=+r.server.correct, rate=rateOf(r);
+    h+=`<tr class="${c===6?'full':''}"><td>${r.client.studentId}</td><td>${nameCell(r)}</td>
+        <td>${c} / 6</td><td>${rate}</td><td>${r.server.date}</td></tr>`;
+  });
+  h+='</tbody></table>';
+  document.getElementById('searchResult').innerHTML=h;
+}
+document.getElementById('searchBtn').onclick=runSearch;
+document.getElementById('keyword').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch();});
+
+/* ===== ランキング ===== */
+document.getElementById('rankMode').onchange=function(){
+  document.getElementById('rankQ').classList.toggle('hide',this.value!=='one');
+};
+function runRank(){
+  const mode=document.getElementById('rankMode').value;
+  const qi=+document.getElementById('rankQ').value;
+  const keys=['q01','q02','q03','q04','q05','q06'];
+  // 全問正解者のみ対象
+  let list=DATA.filter(r=>+r.server.correct===6).map(r=>{
+    const lp=r.client.laptime;
+    const val= mode==='total'? keys.reduce((s,k)=>s+(lp[k]||0),0) : (lp[keys[qi]]||0);
+    return {r,val};
+  });
+  list.sort((a,b)=>a.val-b.val); list=list.slice(0,10);
+  document.getElementById('rankCount').textContent='上位 '+list.length+' 人';
+  const label= mode==='total'?'5問合計タイム(秒)':('Q'+(qi+1)+'タイム(秒)');
+  let h=`<table><thead><tr><th>順位</th><th>氏名（色レート）</th><th>${label}</th><th>学籍番号</th></tr></thead><tbody>`;
+  const medal=['🥇','🥈','🥉'];
+  list.forEach((x,i)=>{
+    h+=`<tr><td class="ranknum">${medal[i]?'<span class="medal">'+medal[i]+'</span>':(i+1)}</td>
+        <td>${nameCell(x.r)}</td><td><b>${x.val.toFixed(1)}</b></td><td>${x.r.client.studentId}</td></tr>`;
+  });
+  h+='</tbody></table>';
+  document.getElementById('rankResult').innerHTML=h;
+}
+document.getElementById('rankBtn').onclick=runRank;
+
+/* 初期表示 */
+runSearch(); runRank();
+</script>
+</body>
+</html>

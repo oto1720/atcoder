@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登録情報全表示</title>
+</head>
+<body>
+    <form name="cond" onsubmit="handleSubmit(event)">
+        <fieldset>
+            <p>検索ワード：<input type="text" name="keyword"></p>
+            <p>※現時点では、検索機能無効です。</p>
+        </fieldset>
+        <p><button type="submit">SUBMIT</button></p>
+    </form>
+    
+    <div id="display-div"></div>
+
+
+    <script>
+        // 全表示ボタン押下時の処理
+        async function  handleSubmit(event){
+            // submit対象のフォームオブジェクトの取得
+            const form = event.target;
+
+            //　今回はJSONを送るだけでページ遷移させないので，本来のsubmitによるページ遷移を阻止
+            event.preventDefault();
+
+            // 採点サーバに送信する要求条件オブジェクト作る
+            // 今回は検索条件は特にない
+            const data = {
+                keyword : ""
+            }
+
+            // 送信先URL
+            const url = "../../api/getdata";
+
+            // 要求条件JSON送信処理
+            const response = await fetch(url,{
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(data)
+            });
+
+            // 採点サーバプログラムからの応答を受け取る
+            const result = await response.json();
+
+            //　応答内容をログに出す
+            console.log(result);
+            console.log(data)
+
+            // 画面に表示する
+            const ul = document.getElementById('display-div');
+            ul.innerHTML = '';
+            for( let i=0; i<result.length; i++){
+            
+                // <li> 子要素となる<li>オブジェクトの生成
+                // 「実装すること」
+                const li = document.createElement('li');
+
+                // <li> 要素に1レコードをJSON文字列に変換し設定する
+                // 「実装すること」
+                li.textContent = JSON.stringify(result[i]);
+            
+                // 親であるulの子要素リストにliを追加
+                // 「実装すること」
+                ul.appendChild(li);
+            }
+            
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>解答履歴 | 小テストシステム</title>
+    <link rel="stylesheet" href="mystyle.css" type="text/css">
+</head>
+
+<body data-page="history">
+    <div class="container wide">
+        <a class="back-link" href="index.html">← トップへ</a>
+        <h1>解答履歴</h1>
+        <p class="lead">過去の解答を新しい順に表示します。検索や自分の履歴の絞り込みができます。</p>
+
+        <div class="toolbar">
+            <label>検索
+                <input type="text" id="search" placeholder="学籍番号・氏名">
+            </label>
+            <label>あなたの学籍番号
+                <input type="text" id="me-input" placeholder="tl000000">
+            </label>
+            <label>
+                <input type="checkbox" id="only-me"> 自分の履歴だけ
+            </label>
+        </div>
+
+        <table class="data">
+            <thead>
+                <tr>
+                    <th>日時</th>
+                    <th>学籍番号</th>
+                    <th>氏名</th>
+                    <th>スコア</th>
+                    <th>所要時間</th>
+                </tr>
+            </thead>
+            <tbody id="history-body"></tbody>
+        </table>
+        <p id="history-empty" class="empty hide">読み込み中…</p>
+
+        <section id="weakness" class="weakness"></section>
+    </div>
+
+    <script src="myscript.js" defer></script>
+</body>
+
+</html>

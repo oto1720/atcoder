@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登録情報 検索・分析サービス</title>
+    <style>
+        body { font-family: sans-serif; margin: 1rem 2rem; }
+        fieldset { margin-bottom: 0.5rem; }
+        #display-div { margin-top: 1rem; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #999; padding: 4px 8px; text-align: center; font-size: 0.9rem; }
+        th { background: #eee; }
+        tr:nth-child(even) { background: #f7f7f7; }
+        .allcorrect { background: #CCFFCC !important; }
+        .hint { color: #666; font-size: 0.85rem; }
+        #count-msg { margin-top: 0.5rem; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>登録情報 検索・分析サービス（課題2-7 / show_dbdata2）</h1>
+
+    <form name="cond" onsubmit="handleSubmit(event)">
+        <fieldset>
+            <legend>表示モード</legend>
+            <p>
+                <label><input type="radio" name="mode" value="all" checked> 全件表示</label>
+                <label><input type="radio" name="mode" value="search"> ワード検索</label>
+                <label><input type="radio" name="mode" value="rank_total"> 早打ちランキング（5問合計）</label>
+                <label><input type="radio" name="mode" value="rank_one"> 早打ちランキング（1問）</label>
+            </p>
+        </fieldset>
+
+        <fieldset>
+            <legend>ワード検索の条件（モード「ワード検索」のとき有効）</legend>
+            <p>
+                検索対象：
+                <select name="target">
+                    <option value="all">すべて（学籍番号＋名前）</option>
+                    <option value="studentId">学籍番号だけ</option>
+                    <option value="studentName">名前だけ</option>
+                    <option value="fullcorrect">全問正解者だけ</option>
+                </select>
+            </p>
+            <p>検索ワード：<input type="text" name="keyword" placeholder="部分一致で検索"></p>
+            <p class="hint">※「全問正解者だけ」を選ぶとキーワードが空でも全問正解者（正解数5）を一覧表示します。</p>
+        </fieldset>
+
+        <fieldset>
+            <legend>1問ランキングの設定（モード「早打ちランキング（1問）」のとき有効）</legend>
+            <p>
+                対象の問：
+                <select name="qnum">
+                    <option value="q01">第1問</option>
+                    <option value="q02">第2問</option>
+                    <option value="q03">第3問</option>
+                    <option value="q04">第4問</option>
+                    <option value="q05">第5問</option>
+                </select>
+            </p>
+        </fieldset>
+
+        <p><button type="submit">SUBMIT</button></p>
+    </form>
+
+    <div id="count-msg"></div>
+    <div id="display-div"></div>
+
+    <script>
+        // 取得済みの全レコードをキャッシュする変数（毎回サーバに取りに行かない）
+        let allRecords = null;
+
+        // SUBMIT押下時の処理
+        async function handleSubmit(event) {
+            const form = event.target;
+            event.preventDefault();   // ページ遷移を阻止
+
+            // まだ全件を取得していなければ、採点サーバから一度だけ取得する
+            if (allRecords === null) {
+                allRecords = await fetchAllRecords();
+            }
+
+            // 選択されたモードに応じて、表示するデータを作る
+            const mode = form.elements.mode.value;
+            let rows;          // 表に出す配列
+            let columns;       // 表のヘッダ定義
+
+            if (mode === "all") {
+                rows = allRecords;
+                columns = baseColumns();
+
+            } else if (mode === "search") {
+                const target = form.elements.target.value;
+                const keyword = form.elements.keyword.value.trim();
+                rows = wordSearch(allRecords, target, keyword);
+                columns = baseColumns();
+
+            } else if (mode === "rank_total") {
+                rows = rankByTotalTime(allRecords);
+                columns = rankColumns("5問合計時間(秒)");
+
+            } else if (mode === "rank_one") {
+                const qnum = form.elements.qnum.value;
+                rows = rankByOneTime(allRecords, qnum);
+                columns = rankColumns(qnum + " の解答時間(秒)");
+            }
+
+            renderTable(rows, columns);
+        }
+
+        // 採点サーバから全レコードを取得する（既存の /api/getdata を利用）
+        async function fetchAllRecords() {
+            const url = "../../api/getdata";
+            const response = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ keyword: "" })
+            });
+            const result = await response.json();
+            console.log("取得件数:", result.length);
+            return result;
+        }
+
+        // ───────────────── ワード検索（標準＋高機能版の絞り込み） ─────────────────
+        function wordSearch(records, target, keyword) {
+            return records.filter(r => {
+                const id   = (r.client && r.client.studentId)   ? String(r.client.studentId)   : "";
+                const name = (r.client && r.client.studentName) ? String(r.client.studentName) : "";
+                const correct = (r.server && typeof r.server.correct === "number") ? r.server.correct : -1;
+
+                // 「全問正解者だけ」は正解数5で絞り込む（キーワードは任意で追加適用）
+                if (target === "fullcorrect") {
+                    if (correct !== 5) return false;
+                    if (keyword === "") return true;
+                    return id.includes(keyword) || name.includes(keyword);
+                }
+
+                // キーワード未入力なら全件ヒット扱い
+                if (keyword === "") return true;
+
+                // 検索対象の絞り込み（学籍番号だけ／名前だけ／両方）
+                if (target === "studentId")   return id.includes(keyword);
+                if (target === "studentName") return name.includes(keyword);
+                return id.includes(keyword) || name.includes(keyword);   // all
+            });
+        }
+
+        // ───────────────── 早打ちランキング（5問合計が短い順 上位10人） ─────────────────
+        function rankByTotalTime(records) {
+            const list = [];
+            for (const r of records) {
+                const lap = (r.client && r.client.laptime) ? r.client.laptime : null;
+                if (!lap) continue;
+                // q01〜q05 がすべて数値でそろっている記録だけを対象にする
+                const keys = ["q01", "q02", "q03", "q04", "q05"];
+                if (!keys.every(k => typeof lap[k] === "number")) continue;
+                const total = keys.reduce((s, k) => s + lap[k], 0);
+                list.push({ r, value: total });
+            }
+            list.sort((a, b) => a.value - b.value);   // 短い順
+            return list.slice(0, 10);
+        }
+
+        // ───────────────── 早打ちランキング（指定1問が短い順 上位10人） ─────────────────
+        function rankByOneTime(records, qnum) {
+            const list = [];
+            for (const r of records) {
+                const lap = (r.client && r.client.laptime) ? r.client.laptime : null;
+                if (!lap || typeof lap[qnum] !== "number") continue;
+                list.push({ r, value: lap[qnum] });
+            }
+            list.sort((a, b) => a.value - b.value);   // 短い順
+            return list.slice(0, 10);
+        }
+
+        // ───────────────── 表のヘッダ定義 ─────────────────
+        function baseColumns() {
+            return ["学籍番号", "氏名", "正解数", "登録日時"];
+        }
+        function rankColumns(valueLabel) {
+            return ["順位", "学籍番号", "氏名", valueLabel, "正解数"];
+        }
+
+        // ───────────────── 結果をHTMLの表として描画する ─────────────────
+        function renderTable(rows, columns) {
+            const div = document.getElementById('display-div');
+            const msg = document.getElementById('count-msg');
+
+            if (!rows || rows.length === 0) {
+                msg.textContent = "該当するデータはありません。";
+                div.innerHTML = "";
+                return;
+            }
+            msg.textContent = "該当件数：" + rows.length + " 件";
+
+            // ヘッダ行
+            let html = "<table><thead><tr>";
+            for (const c of columns) html += "<th>" + c + "</th>";
+            html += "</tr></thead><tbody>";
+
+            // データ行
+            rows.forEach((item, index) => {
+                // ランキングモードは {r, value}、それ以外は素のレコード
+                const isRank = (item && item.r !== undefined);
+                const r = isRank ? item.r : item;
+
+                const id      = (r.client && r.client.studentId)   ? r.client.studentId   : "";
+                const name    = (r.client && r.client.studentName) ? r.client.studentName : "";
+                const correct = (r.server && r.server.correct !== undefined) ? r.server.correct : "";
+                const date    = (r.server && r.server.date) ? r.server.date : "";
+
+                // 全問正解(5)の行は薄緑で強調
+                const cls = (correct === 5) ? ' class="allcorrect"' : "";
+
+                if (isRank) {
+                    html += "<tr" + cls + ">"
+                        + "<td>" + (index + 1) + "</td>"
+                        + "<td>" + id + "</td>"
+                        + "<td>" + name + "</td>"
+                        + "<td>" + item.value.toFixed(3) + "</td>"
+                        + "<td>" + correct + "</td>"
+                        + "</tr>";
+                } else {
+                    html += "<tr" + cls + ">"
+                        + "<td>" + id + "</td>"
+                        + "<td>" + name + "</td>"
+                        + "<td>" + correct + "</td>"
+                        + "<td>" + date + "</td>"
+                        + "</tr>";
+                }
+            });
+
+            html += "</tbody></table>";
+            div.innerHTML = html;
+        }
+    </script>
+</body>
+</html>

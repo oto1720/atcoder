@@ -1,0 +1,46 @@
+/* 課題2-4 */
+div.container {
+    margin-top: 1rem;
+    margin-bottom: 1rem;
+    margin-left: 10%;
+    margin-right: 10%;
+}
+
+p.mondai {
+    font-family: "UD デジタル 教科書体 N-R";
+    font-size: larger;
+}
+
+input[type="text"] {
+    font-family: "UD デジタル 教科書体 N-R";
+    font-size: large;
+    width: 200px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    border: 3px double #333;
+}
+
+input[type="text"]:focus {
+    outline: 0;
+    border: 2px solid #2196f3;
+}
+
+input[type="radio"] {
+    display: inline-block;
+    margin-right: 8px;
+    transform: scale(2);
+    accent-color: red;
+}
+
+.hide {
+    display: none;
+}
+
+.correct {
+    background-color: #CCFFCC;
+}
+
+.correct::before {
+    color: green;
+    content: "正解！";
+}

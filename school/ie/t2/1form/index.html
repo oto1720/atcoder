@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>課題2-1</title>
+  <link rel="stylesheet" href="mystyle.css">
+</head>
+<body>
+  <h1>実験B 小テストシステム</h1>
+
+  <form action="#" method="post">
+
+    <fieldset>
+      <legend>解答者情報</legend>
+      <p>
+        <label for="student-id">学籍番号：</label>
+        <input type="text" id="student-id" name="student_id" placeholder="tl000000">
+      </p>
+      <p>
+        <label for="name">氏名：</label>
+        <input type="text" id="name" name="name" placeholder="福大　太郎">
+      </p>
+    </fieldset>
+
+    <hr>
+
+    <p class="question">(1) Webページを記述する言語を選択肢から答えよ。</p>
+    <p>
+      <label><input type="radio" name="q1" value="http"> HTTP</label>
+      <label><input type="radio" name="q1" value="html"> HTML</label>
+      <label><input type="radio" name="q1" value="hnd"> HND</label>
+    </p>
+
+    <hr>
+
+    <p class="question">(2) JavaScript Object Notation の略で、構造化データをテキスト形式で表現するための軽量なデータ交換フォーマットの名前を答えよ。</p>
+    <p>
+      <input type="text" name="q2" id="q2">
+    </p>
+
+    <hr>
+
+    <p class="question">(3) Pythonでキーと値のペアを複数保持するデータ型は次のうちどれか？</p>
+    <p>
+      <select name="q3" id="q3">
+        <option value="">ここから回答を選ぶこと</option>
+        <option value="list">list</option>
+        <option value="tuple">tuple</option>
+        <option value="dict">dict</option>
+        <option value="set">set</option>
+      </select>
+    </p>
+
+    <hr>
+
+    <p class="question">(4) 次のプログラミング言語のうち、スクリプト言語と呼ばれるものをすべて答えよ。</p>
+    <p>
+      <label><input type="checkbox" name="q4" value="python"> Python</label>
+      <label><input type="checkbox" name="q4" value="javascript"> JavaScript</label>
+      <label><input type="checkbox" name="q4" value="cpp"> C++</label>
+      <label><input type="checkbox" name="q4" value="java"> Java</label>
+    </p>
+
+    <hr>
+
+    <p class="question">(5) この小テストの感想を書こう。</p>
+    <p>
+      <textarea name="q5" id="q5" rows="4" cols="40" placeholder="ここに感想を複数行で書く"></textarea>
+    </p>
+
+    <hr>
+
+    <p>
+      <button type="submit">解答を送信</button>
+    </p>
+
+  </form>
+</body>
+</html>

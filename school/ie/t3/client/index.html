@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小テストシステム</title>
+    <link rel="stylesheet" href="mystyle.css" type="text/css">
+</head>
+
+<body data-page="index">
+    <div class="container">
+        <h1>小テストシステム</h1>
+        <p class="lead">プログラミングとネットワークの小テスト。全6問、所要時間とスコアがその場でわかります。</p>
+
+        <div class="card-grid">
+            <a class="card" id="btn-exam" href="exam.html">
+                <h2>小テストを受ける</h2>
+                <p>1問ずつ集中して解答。進捗バーと経過タイマー、自信度スライダー付き。</p>
+            </a>
+            <a class="card" href="showDbData.html">
+                <h2>解答履歴を見る</h2>
+                <p>過去の解答を一覧で確認。検索・自分の履歴の絞り込みと、問題ごとの弱点分析。</p>
+            </a>
+            <a class="card" href="rank.html">
+                <h2>ランキング</h2>
+                <p>スコアとベストタイムで自分の立ち位置を確認。</p>
+            </a>
+        </div>
+
+    </div>
+
+    <!-- 学籍番号・氏名入力モーダル -->
+    <div id="student-modal" class="modal-overlay hide" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-box">
+            <h2 id="modal-title">受験者情報を入力</h2>
+            <div class="modal-field">
+                <label for="modal-student-id">学籍番号</label>
+                <input type="text" id="modal-student-id" placeholder="tl000000" autocomplete="off">
+            </div>
+            <div class="modal-field">
+                <label for="modal-student-name">氏名</label>
+                <input type="text" id="modal-student-name" placeholder="福大　太郎" autocomplete="off">
+            </div>
+            <button type="button" id="modal-start" class="btn-start">テスト開始 →</button>
+        </div>
+    </div>
+
+    <script src="myscript.js" defer></script>
+</body>
+
+</html>

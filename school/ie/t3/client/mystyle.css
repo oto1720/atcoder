@@ -1,0 +1,754 @@
+/* =====================================================================
+   情報工学実験B テーマ3 小テストシステム
+   デザインコンセプト: ミニマル・モノクロ
+   - ほぼ白黒。アクセントは黒。色は正誤（緑/赤）にだけ使う
+   - 影・装飾なし。罫線・番号・余白・タイポグラフィだけで構成する
+   - 全画面ライト基調で統一（明暗切替なし）
+   ===================================================================== */
+
+/* ---------- デザイントークン ---------- */
+
+:root {
+    /* カラー（モノクロ基調） */
+    --bg: #FAFAFA;          /* 背景 */
+    --surface: #FFFFFF;     /* 面（カード・入力欄） */
+    --ink: #111111;         /* 本文・アクセント兼用の黒 */
+    --ink-soft: #666666;    /* 補助テキスト */
+    --ink-faint: #999999;   /* さらに弱い注記 */
+    --rule: #E5E5E5;        /* 罫線 */
+    --hover-bg: #F0F0F0;    /* hover の面 */
+    --ok: #16A34A;          /* 正答（✓）。意味色はこの2つだけ */
+    --ng: #DC2626;          /* 誤答（✗）・警告 */
+
+    /* タイポグラフィ（細めのゴシック・大きめの文字） */
+    --font: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", "BIZ UDPGothic", sans-serif;
+    --fw-light: 300;
+    --fw-normal: 400;
+    --fw-bold: 600;
+    --fs-display: 4rem;      /* スコアの大数字 */
+    --fs-h1: 1.875rem;
+    --fs-h2: 1.1875rem;
+    --fs-body: 1.0625rem;
+    --fs-caption: 0.8125rem;
+    --lh-body: 1.9;
+    --lh-head: 1.4;
+
+    /* スペーシング（8px基準・余白たっぷり） */
+    --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+    --sp-6: 24px; --sp-8: 32px; --sp-12: 48px; --sp-16: 64px;
+    --reading-width: 42rem;
+
+    --radius: 2px;           /* 角丸はほぼ使わない */
+}
+
+/* ---------- ベース ---------- */
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    font-weight: var(--fw-normal);
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+    -webkit-font-smoothing: antialiased;
+}
+
+.num { font-variant-numeric: tabular-nums; }
+
+a { color: var(--ink); }
+
+h1 {
+    font-size: var(--fs-h1);
+    line-height: var(--lh-head);
+    font-weight: var(--fw-bold);
+    letter-spacing: .02em;
+    /* タイトル下の短い罫でページの起点を示す（装飾はこの罫のみ） */
+    padding-bottom: var(--sp-4);
+    border-bottom: 2px solid var(--ink);
+    display: inline-block;
+    margin-bottom: var(--sp-6);
+}
+
+h2 {
+    font-size: var(--fs-h2);
+    line-height: var(--lh-head);
+    font-weight: var(--fw-bold);
+}
+
+/* ---------- レイアウト ---------- */
+
+div.container {
+    max-width: var(--reading-width);
+    margin: 0 auto;
+    padding: var(--sp-12) var(--sp-6) var(--sp-16);
+}
+
+.wide {
+    max-width: 56rem;
+}
+
+p.mondai {
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+}
+
+hr {
+    border: none;
+    border-top: 1px solid var(--rule);
+    margin: var(--sp-12) 0;
+}
+
+.lead {
+    color: var(--ink-soft);
+    margin-bottom: var(--sp-12);
+}
+
+/* ---------- ボタン ---------- */
+
+button,
+.btn {
+    font-family: var(--font);
+    font-weight: var(--fw-bold);
+    font-size: 0.9375rem;
+    letter-spacing: .06em;
+    padding: var(--sp-3) var(--sp-8);
+    border-radius: var(--radius);
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: #FFFFFF;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: background-color .15s ease, color .15s ease;
+}
+
+button:hover,
+.btn:hover {
+    background: #333333;
+    border-color: #333333;
+}
+
+/* Secondary（副操作）＝黒アウトライン。hoverで反転 */
+button.secondary,
+.btn.secondary {
+    background: transparent;
+    color: var(--ink);
+}
+
+button.secondary:hover,
+.btn.secondary:hover {
+    background: var(--ink);
+    color: #FFFFFF;
+}
+
+button:disabled,
+.btn:disabled {
+    opacity: .35;
+    cursor: not-allowed;
+}
+
+/* ---------- フォーカス可視リング ---------- */
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.card:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* ---------- 入力欄 ---------- */
+
+input[type="text"],
+textarea,
+select {
+    font-family: var(--font);
+    font-size: var(--fs-body);
+    color: var(--ink);
+    background: var(--surface);
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius);
+    border: 1px solid var(--rule);
+    border-bottom-color: var(--ink-faint);   /* 下線を強く＝書き込む場所 */
+    max-width: 100%;
+}
+
+input[type="text"] {
+    width: 18rem;
+}
+
+textarea {
+    width: 100%;
+    min-height: 6rem;
+    line-height: var(--lh-body);
+    resize: vertical;
+}
+
+input[type="text"]:focus,
+textarea:focus,
+select:focus {
+    outline: 0;
+    border-color: var(--ink);
+}
+
+fieldset {
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: var(--sp-4);
+    margin-bottom: var(--sp-6);
+}
+
+legend {
+    font-weight: var(--fw-bold);
+    font-size: var(--fs-caption);
+    letter-spacing: .1em;
+    color: var(--ink-soft);
+    padding: 0 var(--sp-2);
+}
+
+/* ラジオ・チェックボックス＝黒に統一 */
+input[type="radio"],
+input[type="checkbox"] {
+    margin-right: var(--sp-2);
+    transform: scale(1.3);
+    accent-color: var(--ink);
+    cursor: pointer;
+}
+
+.choice {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-2) 0;
+}
+
+.choice label {
+    cursor: pointer;
+}
+
+/* ---------- トップ導線（番号付きリスト行） ---------- */
+
+.card-grid {
+    counter-reset: card;
+    border-top: 1px solid var(--ink);
+}
+
+.card {
+    counter-increment: card;
+    display: grid;
+    grid-template-columns: 3.5rem 1fr auto;
+    align-items: baseline;
+    column-gap: var(--sp-2);
+    padding: var(--sp-6) 0;
+    border-bottom: 1px solid var(--rule);
+    text-decoration: none;
+    color: var(--ink);
+}
+
+.card::before {
+    content: counter(card, decimal-leading-zero);
+    grid-column: 1;
+    grid-row: 1;
+    font-size: var(--fs-caption);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .15em;
+    color: var(--ink-faint);
+}
+
+.card h2 {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+}
+
+.card p {
+    grid-column: 2;
+    grid-row: 2;
+    margin: var(--sp-1) 0 0;
+    color: var(--ink-soft);
+    font-size: var(--fs-caption);
+    line-height: var(--lh-body);
+}
+
+.card::after {
+    content: "→";
+    grid-column: 3;
+    grid-row: 1;
+    font-weight: var(--fw-light);
+    transition: transform .15s ease;
+}
+
+.card:hover::after {
+    transform: translateX(6px);
+}
+
+/* ---------- exam: stickyヘッダ（進捗・タイマー） ---------- */
+
+.exam-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg);
+    border-bottom: 1px solid var(--rule);
+    padding: var(--sp-4) var(--sp-6);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-6);
+}
+
+.exam-header .progress-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4);
+}
+
+/* 進捗は太いバーではなく細い1本線＝ミニマル */
+.progress {
+    position: relative;      /* ゴーストマーカーの基準 */
+    flex: 1;
+    height: 2px;
+    background: var(--rule);
+}
+
+.progress-bar {
+    height: 100%;
+    width: 0;
+    background: var(--ink);
+    transition: width .3s ease;
+}
+
+/* F-K3: ゴースト（自己ベスト）の位置マーカー。バー上を縦線が滑る */
+.ghost-marker {
+    position: absolute;
+    top: -3px;
+    left: 0;
+    width: 2px;
+    height: 8px;
+    background: var(--ink-faint);
+    transition: left 1s linear;
+}
+
+.ghost-label {
+    font-size: var(--fs-caption);
+    letter-spacing: .1em;
+    color: var(--ink-faint);
+    white-space: nowrap;
+}
+
+.progress-label {
+    font-weight: var(--fw-bold);
+    font-size: var(--fs-caption);
+    letter-spacing: .1em;
+    color: var(--ink-soft);
+    white-space: nowrap;
+}
+
+#timer {
+    font-weight: var(--fw-bold);
+    font-size: var(--fs-caption);
+    letter-spacing: .1em;
+    color: var(--ink);
+    white-space: nowrap;
+}
+
+/* ---------- コード表記（問題文中） ---------- */
+
+code {
+    display: inline-block;
+    margin-top: var(--sp-2);
+    padding: var(--sp-2) var(--sp-4);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-left: 2px solid var(--ink);
+    font-family: "SFMono-Regular", "Consolas", "Menlo", monospace;
+    font-size: 0.95em;
+}
+
+/* ---------- 並べ替え（q06 sequence） ---------- */
+
+.seq-list {
+    list-style: none;
+    counter-reset: seq;
+    margin: var(--sp-4) 0 0;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+}
+
+.seq-list li {
+    counter-increment: seq;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    background: var(--surface);
+    border-bottom: 1px solid var(--rule);
+    padding: var(--sp-3) var(--sp-2);
+}
+
+.seq-list li::before {
+    content: counter(seq);
+    font-weight: var(--fw-bold);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-faint);
+    width: 1.5em;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.seq-text { flex: 1; }
+
+/* ドラッグハンドル（⠿）。押した場所からそのまま持ってずらせる */
+.seq-handle {
+    flex-shrink: 0;
+    background: transparent;
+    border: none;
+    color: var(--ink-faint);
+    font-size: 1.25rem;
+    line-height: 1;
+    padding: var(--sp-2) var(--sp-3);
+    cursor: grab;
+    touch-action: none;    /* タッチでスクロールさせずドラッグを成立させる */
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.seq-handle:hover {
+    background: transparent;
+    border: none;
+    color: var(--ink);
+}
+
+/* ドラッグ中の項目＝持ち上げた状態（影は使わず罫線と面で示す） */
+.seq-list li.dragging {
+    position: relative;
+    z-index: 5;
+    background: var(--hover-bg);
+    outline: 1px solid var(--ink);
+    cursor: grabbing;
+}
+
+.seq-list li.dragging .seq-handle {
+    cursor: grabbing;
+    color: var(--ink);
+}
+
+/* ---------- 自信度スライダー ---------- */
+
+.confidence {
+    margin-top: var(--sp-6);
+    padding-top: var(--sp-4);
+    border-top: 1px solid var(--rule);
+}
+
+.confidence label {
+    display: block;
+    font-size: var(--fs-caption);
+    letter-spacing: .05em;
+    color: var(--ink-soft);
+    margin-bottom: var(--sp-2);
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: var(--ink);
+    cursor: pointer;
+}
+
+/* ---------- ナビゲーション（前/次/送信） ---------- */
+
+.exam-nav {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    margin-top: var(--sp-12);
+    padding-top: var(--sp-6);
+    border-top: 1px solid var(--rule);
+}
+
+/* ---------- 採点結果パネル ---------- */
+
+#result-panel {
+    text-align: center;
+    animation: fade-up .4s ease both;
+}
+
+/* スコア＝大きな数字と細い罫だけで見せる（スタンプ装飾は使わない） */
+.score-stamp {
+    display: block;
+    margin: var(--sp-16) auto var(--sp-8);
+}
+
+.score-stamp .score-num {
+    display: block;
+    font-size: var(--fs-display);
+    font-weight: var(--fw-light);
+    line-height: 1.1;
+    letter-spacing: .04em;
+}
+
+.score-stamp .score-label {
+    display: block;
+    margin-top: var(--sp-3);
+    font-size: var(--fs-caption);
+    font-weight: var(--fw-bold);
+    letter-spacing: .35em;
+    color: var(--ink-faint);
+}
+
+.result-meta {
+    color: var(--ink-soft);
+    margin-bottom: var(--sp-8);
+}
+
+.result-list {
+    text-align: left;
+    border-top: 1px solid var(--ink);
+    margin: var(--sp-8) 0;
+}
+
+.result-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-4);
+    padding: var(--sp-4) 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.result-row .mark {
+    font-weight: var(--fw-bold);
+    font-size: var(--fs-h2);
+    width: 1.5em;
+    flex-shrink: 0;
+}
+
+/* 意味色はここ（正誤）だけに使う */
+.result-row.correct .mark { color: var(--ok); }
+.result-row.wrong .mark { color: var(--ng); }
+
+.result-row .detail { flex: 1; }
+.result-row .qno { color: var(--ink-faint); margin-right: var(--sp-2); }
+
+.result-row .hint {
+    display: block;
+    margin-top: var(--sp-1);
+    font-size: var(--fs-caption);
+    color: var(--ink-soft);
+}
+
+.result-actions {
+    display: flex;
+    justify-content: center;
+    gap: var(--sp-3);
+    flex-wrap: wrap;
+    margin-top: var(--sp-12);
+}
+
+/* ---------- 履歴・ランキング テーブル ---------- */
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-4);
+    margin-bottom: var(--sp-8);
+}
+
+.toolbar label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    font-size: var(--fs-caption);
+    color: var(--ink-soft);
+}
+
+table.data {
+    width: 100%;
+    border-collapse: collapse;
+    border-top: 1px solid var(--ink);
+}
+
+table.data th,
+table.data td {
+    text-align: left;
+    padding: var(--sp-3) var(--sp-3);
+    border-bottom: 1px solid var(--rule);
+}
+
+table.data th {
+    font-weight: var(--fw-bold);
+    color: var(--ink-soft);
+    font-size: var(--fs-caption);
+    letter-spacing: .1em;
+}
+
+/* 自分の行＝黒の左罫＋わずかな面。色は使わない */
+table.data tr.rank-me {
+    background: var(--hover-bg);
+    box-shadow: inset 2px 0 0 var(--ink);
+    font-weight: var(--fw-bold);
+}
+
+.rank-pos {
+    font-weight: var(--fw-bold);
+}
+
+/* ---------- 弱点分析 ---------- */
+
+.weakness {
+    margin-top: var(--sp-12);
+    padding-top: var(--sp-6);
+    border-top: 1px solid var(--ink);
+}
+
+.weakness h2 { margin-top: 0; }
+
+.weak-row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4);
+    padding: var(--sp-2) 0;
+}
+
+.weak-row .weak-name { width: 8rem; flex-shrink: 0; }
+
+.weak-bar-track {
+    flex: 1;
+    height: 2px;
+    background: var(--rule);
+    overflow: hidden;
+}
+
+.weak-bar {
+    height: 100%;
+    background: var(--ink);
+}
+
+.weak-row .weak-pct {
+    width: 3.5rem;
+    text-align: right;
+    color: var(--ink-soft);
+    font-size: var(--fs-caption);
+}
+
+/* 弱点分析の小見出し（問題別／分野別） */
+.weak-caption {
+    margin: var(--sp-6) 0 var(--sp-2);
+    font-size: var(--fs-caption);
+    font-weight: var(--fw-bold);
+    letter-spacing: .1em;
+    color: var(--ink-soft);
+}
+
+/* F-E6: 問別所要時間（採点結果内）。誤答率バーと同じ構造で色だけ黒 */
+.lap-box {
+    text-align: left;
+    border-top: 1px solid var(--ink);
+    padding-top: var(--sp-4);
+    margin: var(--sp-8) 0;
+}
+
+.lap-box h2 {
+    font-size: var(--fs-caption);
+    letter-spacing: .1em;
+    color: var(--ink-soft);
+    margin: 0 0 var(--sp-2);
+}
+
+.lap-bar {
+    height: 100%;
+    background: var(--ink);
+}
+
+/* ---------- 空状態・読み込み ---------- */
+
+.empty,
+.loading {
+    text-align: center;
+    color: var(--ink-soft);
+    padding: var(--sp-16) var(--sp-4);
+}
+
+/* ---------- ユーティリティ ---------- */
+
+.hide {
+    display: none;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: var(--sp-6);
+    font-size: var(--fs-caption);
+    letter-spacing: .05em;
+    color: var(--ink-soft);
+}
+
+/* ---------- モーション（最小限） ---------- */
+
+@keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- モーダル（学籍番号・氏名入力） ---------- */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+}
+
+.modal-overlay.hide { display: none; }
+
+.modal-box {
+    background: var(--surface);
+    padding: var(--sp-8);
+    width: min(90vw, 26rem);
+    border: 1px solid var(--ink);
+}
+
+.modal-box h2 {
+    margin-bottom: var(--sp-6);
+    font-size: var(--fs-h2);
+}
+
+.modal-box .modal-field {
+    margin-bottom: var(--sp-6);
+}
+
+.modal-box .modal-field label {
+    display: block;
+    font-size: var(--fs-caption);
+    color: var(--ink-soft);
+    margin-bottom: var(--sp-1);
+}
+
+.modal-box .modal-field input {
+    width: 100%;
+}
+
+.modal-box .btn-start {
+    width: 100%;
+    margin-top: var(--sp-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}

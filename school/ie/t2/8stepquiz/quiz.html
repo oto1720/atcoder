@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>挑戦 – StepQuiz</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --text:#1c2330; --sub:#5b677a;
+    --accent:#2563eb; --accent2:#16a34a; --border:#e2e8f0; --shadow:0 6px 24px rgba(20,30,60,.08);
+    --ok:#16a34a; --okbg:#dcfce7; --ng:#dc2626; --ngbg:#fee2e2; --warn:#d97706;
+  }
+  html[data-theme="dark"]{
+    --bg:#0f1420; --card:#1a2233; --text:#e8edf6; --sub:#9aa7bd;
+    --accent:#5b8cff; --accent2:#36d27a; --border:#2a3650; --shadow:0 6px 24px rgba(0,0,0,.4);
+    --ok:#36d27a; --okbg:#143524; --ng:#ff6b6b; --ngbg:#3a1a1a; --warn:#f0a83c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);transition:.25s}
+  header{display:flex;align-items:center;justify-content:space-between;padding:12px 22px;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+  .logo{font-weight:800}.logo span{color:var(--accent)}
+  a.back{color:var(--sub);text-decoration:none;font-size:.9rem}
+  .wrap{max-width:760px;margin:20px auto;padding:0 16px}
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:22px;margin-bottom:18px}
+  /* ステータスバー（進捗・タイマー・ゴースト）*/
+  .statusbar{position:sticky;top:54px;z-index:9}
+  .srow{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:.9rem}
+  .srow b{font-variant-numeric:tabular-nums}
+  .bar{flex:1;height:14px;background:var(--border);border-radius:8px;overflow:hidden;position:relative}
+  .bar>i{display:block;height:100%;width:0;border-radius:8px;transition:width .3s}
+  .bar.you>i{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .bar.ghost>i{background:repeating-linear-gradient(45deg,#9ca3af,#9ca3af 6px,#cbd5e1 6px,#cbd5e1 12px)}
+  .ghosttag{font-size:.8rem;color:var(--sub)}
+  .timer{font-size:1.3rem;font-weight:800;font-variant-numeric:tabular-nums}
+  /* 問題 */
+  .qhead{display:flex;justify-content:space-between;align-items:baseline}
+  .qno{color:var(--accent);font-weight:800}
+  .qtext{font-size:1.15rem;margin:.4em 0 1em;line-height:1.5}
+  label.opt{display:block;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;margin:8px 0;cursor:pointer;transition:.12s}
+  label.opt:hover{border-color:var(--accent)}
+  input[type=text],textarea,select{width:100%;padding:10px;border:1.5px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-size:1rem}
+  textarea{min-height:90px;resize:vertical}
+  /* 並べ替えQ6 */
+  .reorder{list-style:none;padding:0;margin:0}
+  .reorder li{display:flex;align-items:center;gap:10px;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;margin:8px 0}
+  .reorder .rank{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 auto}
+  .reorder .lbl{flex:1}
+  .reorder .arrows button{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:6px;width:30px;height:28px;cursor:pointer;font-size:1rem}
+  /* 自信度 */
+  .conf{margin-top:16px;font-size:.85rem;color:var(--sub)}
+  .conf input{width:100%}
+  /* ボタン */
+  .nav{display:flex;justify-content:space-between;margin-top:18px}
+  button.btn{border:none;border-radius:10px;padding:11px 20px;font-size:1rem;font-weight:700;cursor:pointer}
+  .btn.prev{background:var(--border);color:var(--text)}
+  .btn.next,.btn.submit{background:var(--accent);color:#fff}
+  .btn.submit{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .err{color:var(--ng);font-size:.85rem;margin-top:8px;min-height:1.1em}
+  .hide{display:none}
+  .toggle{cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:20px;padding:5px 12px;font-size:.85rem}
+  /* 採点演出 */
+  .judge{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:14px 0}
+  .verdict{width:64px;height:64px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;background:var(--border);opacity:.3;transform:scale(.8);transition:.35s}
+  .verdict small{font-size:.65rem;font-weight:600}
+  .verdict.show{opacity:1;transform:scale(1)}
+  .verdict.ac{background:var(--okbg);color:var(--ok)}
+  .verdict.wa{background:var(--ngbg);color:var(--ng)}
+  /* 結果 */
+  .scorebig{text-align:center}
+  .scorebig .num{font-size:3rem;font-weight:900}
+  .ratepill{display:inline-flex;align-items:center;gap:10px;border-radius:30px;padding:8px 18px;color:#fff;font-weight:800;font-size:1.05rem}
+  .chart{margin-top:10px}
+  .chrow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.85rem}
+  .chrow .lab{width:38px;color:var(--sub)}
+  .chbar{flex:1;background:var(--border);border-radius:6px;height:18px;position:relative}
+  .chbar>i{display:block;height:100%;border-radius:6px;background:var(--accent)}
+  .chbar>i.avg{background:var(--sub);opacity:.5}
+  .rate-table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:8px}
+  .rate-table td{padding:4px 6px;border-bottom:1px solid var(--border)}
+  .resbtns{display:flex;gap:12px;justify-content:center;margin-top:18px}
+  .resume{background:var(--okbg);color:var(--ok);border:1px solid var(--ok);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:.9rem;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .resume button{border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="index.html">← トップ</a>
+  <div class="logo">⚡ Step<span>Quiz</span></div>
+  <button class="toggle" id="themeBtn">🌙</button>
+</header>
+
+<div class="wrap">
+
+  <!-- 再開バナー -->
+  <div class="resume hide" id="resumeBar">
+    <span>💾 前回の続きがあります。再開しますか？</span>
+    <span><button id="resumeYes" style="background:var(--ok);color:#fff">続きから</button>
+          <button id="resumeNo" style="background:var(--border);color:var(--text)">最初から</button></span>
+  </div>
+
+  <!-- 受験者情報 + 開始 -->
+  <div class="panel" id="startPanel">
+    <h2 style="margin-top:0">受験者情報</h2>
+    <p style="color:var(--sub);font-size:.9rem;margin-top:-6px">学籍番号と氏名を入力して開始してください。タイマーは「解答を始める」でスタートします。</p>
+    <p>学籍番号：<input type="text" id="sid" placeholder="tl000000"></p>
+    <p>氏名：<input type="text" id="sname" placeholder="福大 太郎"></p>
+    <div class="err" id="startErr"></div>
+    <button class="btn next" id="startBtn">▶ 解答を始める</button>
+  </div>
+
+  <!-- ステータスバー -->
+  <div class="panel statusbar hide" id="statusPanel">
+    <div class="srow">
+      <span>進捗</span>
+      <div class="bar you"><i id="youBar"></i></div>
+      <b id="progTxt">0 / 6</b>
+      <span class="timer" id="timer">00.0</span>
+    </div>
+    <div class="srow">
+      <span class="ghosttag">🏁 ゴースト</span>
+      <div class="bar ghost"><i id="ghostBar"></i></div>
+      <b class="ghosttag" id="ghostTxt">vs 赤コーダー先輩</b>
+    </div>
+  </div>
+
+  <!-- 問題エリア（1問ずつ） -->
+  <div class="panel hide" id="quizPanel">
+    <div class="qhead"><span class="qno" id="qno">Q1</span><span class="ghosttag" id="raceMsg"></span></div>
+    <div class="qtext" id="qtext"></div>
+    <div id="qbody"></div>
+    <div class="conf">
+      この問への自信度： <span id="confVal">50</span>%
+      <input type="range" min="0" max="100" value="50" id="confSlider">
+    </div>
+    <div class="err" id="qErr"></div>
+    <div class="nav">
+      <button class="btn prev" id="prevBtn">← 前へ</button>
+      <button class="btn next" id="nextBtn">次へ →</button>
+      <button class="btn submit hide" id="submitBtn">✔ 採点する</button>
+    </div>
+  </div>
+
+  <!-- 採点演出＋結果 -->
+  <div class="panel hide" id="resultPanel">
+    <h2 style="margin-top:0;text-align:center" id="judgeTitle">ジャッジ中…</h2>
+    <div class="judge" id="judgeRow"></div>
+
+    <div id="resultBody" class="hide">
+      <div class="scorebig">
+        <div class="num" id="scoreNum"></div>
+        <div id="scoreSub" style="color:var(--sub)"></div>
+        <div style="margin:14px 0"><span class="ratepill" id="ratePill"></span></div>
+        <div id="ghostResult" style="font-weight:700;margin-bottom:6px"></div>
+      </div>
+
+      <h3>⏱ 問ごとの所要時間（あなた vs 平均）</h3>
+      <div class="chart" id="timeChart"></div>
+
+      <h3>📊 みんなの正答率と あなたの結果</h3>
+      <table class="rate-table" id="rateTable"></table>
+
+      <div class="resbtns">
+        <button class="btn submit" onclick="location.reload()">🔄 もう一度</button>
+        <a href="history.html"><button class="btn prev">📋 履歴を見る</button></a>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   StepQuiz mock – クライアント完結（サーバ不要）
+   ========================================================= */
+const root=document.documentElement, tbtn=document.getElementById('themeBtn');
+function applyTheme(t){root.setAttribute('data-theme',t);tbtn.textContent=t==='dark'?'☀️':'🌙';localStorage.setItem('sq_theme',t);}
+applyTheme(localStorage.getItem('sq_theme')||'light');
+tbtn.onclick=()=>applyTheme(root.getAttribute('data-theme')==='dark'?'light':'dark');
+
+/* ---- 問題定義（CS / 計算量テーマ）---- */
+const QUESTIONS=[
+ {type:'radio', text:'二分探索（ソート済み配列）の平均計算量はどれ？',
+  opts:['O(n)','O(log n)','O(1)'], answer:'O(log n)'},
+ {type:'text', text:'「後入れ先出し」のデータ構造の方針を英大文字4文字で答えよ。',
+  answer:'LIFO'},
+ {type:'select', text:'クイックソートの平均計算量はどれ？',
+  opts:['O(n)','O(n log n)','O(n²)'], answer:'O(n log n)'},
+ {type:'check', text:'平均計算量が O(n log n) のソートをすべて選べ。',
+  opts:['マージソート','クイックソート','バブルソート','選択ソート'],
+  answer:['マージソート','クイックソート']},
+ {type:'textarea', text:'この小テストの感想を自由に書こう。', answer:'__nonempty__'},
+ {type:'reorder', text:'次の計算量を「小さい順（昇順）」に並べ替えよ。',
+  opts:['O(n²)','O(1)','O(n log n)','O(log n)','O(n)'],
+  answer:['O(1)','O(log n)','O(n)','O(n log n)','O(n²)']},
+];
+const N=QUESTIONS.length;
+
+/* ---- ゴースト・平均・正答率（過去DBから集計した想定のサンプル）---- */
+const GHOST_NAME='赤コーダー先輩';
+const GHOST_CUM=[3.0,7.5,12.0,18.5,21.0,28.0];      // 各問完了時の累積秒
+const AVG_LAP=[4.5,5.2,6.0,7.1,3.0,8.0];            // 問ごとの平均所要秒
+const CORRECT_RATE=[0.78,0.61,0.52,0.40,0.95,0.36]; // 問ごとの全体正答率
+
+/* ---- 状態 ---- */
+let cur=0;                       // 現在の問index
+let answers=new Array(N).fill(null);
+let confidence=new Array(N).fill(50);
+let laps=new Array(N).fill(null);// 各問の所要秒
+let startTime=0, lastLapTime=0, timerId=null, finished=false;
+const reorderState={};           // 問ごとの並べ替え配列
+
+/* ===== 再開（オートセーブ）===== */
+const SAVE_KEY='sq_draft';
+function saveDraft(){
+  localStorage.setItem(SAVE_KEY, JSON.stringify({
+    sid:sid.value, sname:sname.value, cur, answers, confidence, reorderState
+  }));
+}
+const draft=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+const sid=document.getElementById('sid'), sname=document.getElementById('sname');
+if(draft){
+  document.getElementById('resumeBar').classList.remove('hide');
+  document.getElementById('resumeYes').onclick=()=>{
+    sid.value=draft.sid; sname.value=draft.sname;
+    answers=draft.answers; confidence=draft.confidence;
+    Object.assign(reorderState,draft.reorderState||{});
+    cur=draft.cur||0;
+    document.getElementById('resumeBar').classList.add('hide');
+    beginQuiz(true);
+  };
+  document.getElementById('resumeNo').onclick=()=>{
+    localStorage.removeItem(SAVE_KEY);
+    document.getElementById('resumeBar').classList.add('hide');
+  };
+}
+
+/* ===== 開始 ===== */
+document.getElementById('startBtn').onclick=()=>{
+  const e=document.getElementById('startErr');
+  if(!sid.value.trim()||!sname.value.trim()){e.textContent='学籍番号と氏名を入力してください。';return;}
+  e.textContent=''; beginQuiz(false);
+};
+function beginQuiz(resume){
+  document.getElementById('startPanel').classList.add('hide');
+  document.getElementById('statusPanel').classList.remove('hide');
+  document.getElementById('quizPanel').classList.remove('hide');
+  startTime=Date.now()-(resume? (laps.filter(Boolean).reduce((a,b)=>a+b,0)*1000):0);
+  lastLapTime=Date.now();
+  timerId=setInterval(tick,100);
+  renderQuestion();
+}
+
+/* ===== タイマー＆ゴーストレース ===== */
+function tick(){
+  if(finished)return;
+  const el=(Date.now()-startTime)/1000;
+  document.getElementById('timer').textContent=el.toFixed(1);
+  // ゴーストは累積秒に応じて「何問終えたか」で進む
+  let gq=0; for(const c of GHOST_CUM){ if(el>=c) gq++; }
+  document.getElementById('ghostBar').style.width=(gq/N*100)+'%';
+  const youQ=answers.filter(a=>a!==null&&a!=='').length;
+  const diff=youQ-gq;
+  const rm=document.getElementById('raceMsg');
+  if(diff>0) rm.textContent='🔥 ゴーストを'+diff+'問リード！';
+  else if(diff<0) rm.textContent='💨 ゴーストに'+(-diff)+'問ビハインド';
+  else rm.textContent='🏁 ゴーストと並走中';
+}
+
+/* ===== 問題描画 ===== */
+function renderQuestion(){
+  const q=QUESTIONS[cur];
+  document.getElementById('qno').textContent='Q'+(cur+1);
+  document.getElementById('qtext').textContent=q.text;
+  document.getElementById('progTxt').textContent=cur+' / '+N;
+  document.getElementById('youBar').style.width=(answers.filter(a=>a!==null&&a!=='').length/N*100)+'%';
+  document.getElementById('qErr').textContent='';
+  const body=document.getElementById('qbody'); body.innerHTML='';
+  const a=answers[cur];
+
+  if(q.type==='radio'){
+    q.opts.forEach(o=>{
+      const id='r'+o; body.insertAdjacentHTML('beforeend',
+        `<label class="opt"><input type="radio" name="q" value="${o}" ${a===o?'checked':''}> ${o}</label>`);
+    });
+    body.querySelectorAll('input').forEach(i=>i.onchange=()=>{answers[cur]=i.value;saveDraft();});
+  }
+  else if(q.type==='text'){
+    body.innerHTML=`<input type="text" id="ti" value="${a||''}" placeholder="ここに入力">`;
+    body.querySelector('#ti').oninput=e=>{answers[cur]=e.target.value;saveDraft();};
+  }
+  else if(q.type==='select'){
+    let h='<select id="se"><option value="">選択してください</option>';
+    q.opts.forEach(o=>h+=`<option ${a===o?'selected':''}>${o}</option>`); h+='</select>';
+    body.innerHTML=h;
+    body.querySelector('#se').onchange=e=>{answers[cur]=e.target.value;saveDraft();};
+  }
+  else if(q.type==='check'){
+    const set=new Set(a||[]);
+    q.opts.forEach(o=>body.insertAdjacentHTML('beforeend',
+      `<label class="opt"><input type="checkbox" value="${o}" ${set.has(o)?'checked':''}> ${o}</label>`));
+    body.querySelectorAll('input').forEach(i=>i.onchange=()=>{
+      answers[cur]=[...body.querySelectorAll('input:checked')].map(x=>x.value);saveDraft();});
+  }
+  else if(q.type==='textarea'){
+    body.innerHTML=`<textarea id="ta" placeholder="感想を複数行で">${a||''}</textarea>`;
+    body.querySelector('#ta').oninput=e=>{answers[cur]=e.target.value;saveDraft();};
+  }
+  else if(q.type==='reorder'){
+    if(!reorderState[cur]) reorderState[cur]=(a&&a.length)?a.slice():q.opts.slice();
+    drawReorder(body);
+    answers[cur]=reorderState[cur].slice();
+  }
+
+  // 自信度
+  const cs=document.getElementById('confSlider');
+  cs.value=confidence[cur]; document.getElementById('confVal').textContent=confidence[cur];
+  cs.oninput=()=>{confidence[cur]=+cs.value;document.getElementById('confVal').textContent=cs.value;saveDraft();};
+
+  // ボタン状態
+  document.getElementById('prevBtn').disabled=(cur===0);
+  document.getElementById('nextBtn').classList.toggle('hide',cur===N-1);
+  document.getElementById('submitBtn').classList.toggle('hide',cur!==N-1);
+}
+
+function drawReorder(body){
+  const arr=reorderState[cur];
+  let h='<ul class="reorder">';
+  arr.forEach((o,i)=>{h+=`<li><span class="rank">${i+1}</span><span class="lbl">${o}</span>
+    <span class="arrows"><button data-up="${i}">▲</button><button data-dn="${i}">▼</button></span></li>`;});
+  h+='</ul>';
+  body.innerHTML=h;
+  body.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>swap(+b.dataset.up,-1,body));
+  body.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>swap(+b.dataset.dn,1,body));
+}
+function swap(i,dir,body){
+  const arr=reorderState[cur], j=i+dir;
+  if(j<0||j>=arr.length)return;
+  [arr[i],arr[j]]=[arr[j],arr[i]];
+  answers[cur]=arr.slice(); saveDraft(); drawReorder(body);
+}
+
+/* ===== 移動（ラップ記録＋バリデーション）===== */
+function recordLap(){
+  const now=Date.now();
+  if(laps[cur]===null) laps[cur]=(now-lastLapTime)/1000; // 初回だけ記録
+  lastLapTime=now;
+}
+function isAnswered(i){
+  const q=QUESTIONS[i], a=answers[i];
+  if(q.type==='check') return Array.isArray(a)&&a.length>0;
+  if(q.type==='reorder') return Array.isArray(a)&&a.length>0;
+  return a!==null&&String(a).trim()!=='';
+}
+document.getElementById('prevBtn').onclick=()=>{if(cur>0){cur--;renderQuestion();}};
+document.getElementById('nextBtn').onclick=()=>{
+  if(!isAnswered(cur)){document.getElementById('qErr').textContent='この問に解答してから次へ進んでください。';return;}
+  recordLap(); cur++; renderQuestion();
+};
+
+/* ===== 採点 ===== */
+document.getElementById('submitBtn').onclick=()=>{
+  // 未解答チェック
+  const miss=[]; for(let i=0;i<N;i++) if(!isAnswered(i)) miss.push(i+1);
+  if(miss.length){document.getElementById('qErr').textContent='未解答の問があります： Q'+miss.join(', Q');return;}
+  if(!confirm('採点します。よろしいですか？'))return;
+  recordLap();
+  finished=true; clearInterval(timerId);
+  localStorage.removeItem(SAVE_KEY);
+  grade();
+};
+
+function judgeOne(i){
+  const q=QUESTIONS[i], a=answers[i];
+  if(q.type==='check') return JSON.stringify([...a].sort())===JSON.stringify([...q.answer].sort());
+  if(q.type==='reorder') return JSON.stringify(a)===JSON.stringify(q.answer); // 順序あり完全一致
+  if(q.answer==='__nonempty__') return String(a).trim()!=='';
+  return String(a).trim().toUpperCase()===String(q.answer).toUpperCase();
+}
+
+function colorOf(rate){
+  const t=[[2800,'#ff0000','赤'],[2400,'#ff8000','橙'],[2000,'#c0c000','黄'],
+           [1600,'#0000ff','青'],[1200,'#00c0c0','水'],[800,'#008000','緑'],
+           [400,'#804000','茶'],[0,'#808080','灰']];
+  for(const [th,c,name] of t) if(rate>=th) return {color:c,name};
+}
+
+function grade(){
+  document.getElementById('quizPanel').classList.add('hide');
+  document.getElementById('statusPanel').classList.add('hide');
+  const rp=document.getElementById('resultPanel'); rp.classList.remove('hide');
+
+  const verdicts=QUESTIONS.map((q,i)=>judgeOne(i));
+  const score=verdicts.filter(Boolean).length;
+  const totalTime=laps.reduce((a,b)=>a+(b||0),0);
+  const penalty=(N-score)*5;                 // 誤答ペナルティ +5秒/問
+  const finalTime=totalTime+penalty;
+
+  // 演出：AC/WAを順に点灯
+  const row=document.getElementById('judgeRow'); row.innerHTML='';
+  verdicts.forEach((v,i)=>{
+    const d=document.createElement('div');
+    d.className='verdict '+(v?'ac':'wa');
+    d.innerHTML=`Q${i+1}<small>${v?'AC':'WA'}</small>`;
+    row.appendChild(d);
+  });
+  const cells=[...row.children];
+  let k=0;
+  const anim=setInterval(()=>{
+    if(k<cells.length){cells[k].classList.add('show');k++;}
+    else{clearInterval(anim);showResult(score,totalTime,penalty,finalTime,verdicts);}
+  },380);
+}
+
+function showResult(score,totalTime,penalty,finalTime,verdicts){
+  document.getElementById('judgeTitle').textContent=score===N?'🎉 全問正解！ Perfect!':'ジャッジ完了';
+  document.getElementById('resultBody').classList.remove('hide');
+
+  // レート＝正答率ベース＋速度ボーナス
+  const rate=Math.round(score/N*1900 + Math.max(0,120-finalTime)*7);
+  const col=colorOf(rate);
+  document.getElementById('scoreNum').textContent=score+' / '+N+' 正解';
+  document.getElementById('scoreSub').textContent=
+    `素タイム ${totalTime.toFixed(1)}秒 ＋ ペナルティ ${penalty}秒 ＝ 合計 ${finalTime.toFixed(1)}秒`;
+  const pill=document.getElementById('ratePill');
+  pill.style.background=col.color;
+  pill.textContent=`${col.name}コーダー ｜ レート ${rate}`;
+
+  // ゴースト勝敗
+  const gr=document.getElementById('ghostResult');
+  const gTotal=GHOST_CUM[GHOST_CUM.length-1];
+  gr.textContent = finalTime<=gTotal
+    ? `🏁 ゴースト(${GHOST_NAME} ${gTotal}秒)を撃破！ ${(gTotal-finalTime).toFixed(1)}秒差`
+    : `💨 ゴースト(${GHOST_NAME} ${gTotal}秒)に ${(finalTime-gTotal).toFixed(1)}秒 及ばず`;
+
+  // 所要時間チャート
+  const maxT=Math.max(...laps.map(x=>x||0),...AVG_LAP);
+  let ch='';
+  for(let i=0;i<N;i++){
+    const you=laps[i]||0, av=AVG_LAP[i];
+    ch+=`<div class="chrow"><span class="lab">Q${i+1}</span>
+      <div class="chbar"><i style="width:${you/maxT*100}%"></i></div><span>${you.toFixed(1)}s</span></div>
+      <div class="chrow"><span class="lab"></span>
+      <div class="chbar"><i class="avg" style="width:${av/maxT*100}%"></i></div><span style="color:var(--sub)">平均${av}s</span></div>`;
+  }
+  document.getElementById('timeChart').innerHTML=ch;
+
+  // 正答率テーブル
+  let rt='<tr><td>問</td><td>あなた</td><td>全体正答率</td><td></td></tr>';
+  for(let i=0;i<N;i++){
+    const r=Math.round(CORRECT_RATE[i]*100);
+    const killer=(verdicts[i]&&CORRECT_RATE[i]<0.5)?' 🗡️難問キラー！':'';
+    rt+=`<tr><td>Q${i+1}</td>
+      <td style="color:${verdicts[i]?'var(--ok)':'var(--ng)'};font-weight:700">${verdicts[i]?'AC':'WA'}</td>
+      <td>${r}%</td><td style="color:var(--warn)">${killer}</td></tr>`;
+  }
+  document.getElementById('rateTable').innerHTML=rt;
+
+  // 直近リザルトをトップページ用に保存
+  localStorage.setItem('sq_lastResult',JSON.stringify({
+    score, time:finalTime.toFixed(1), rate, color:col.color, title:col.name+'コーダー'
+  }));
+}
+</script>
+</body>
+</html>

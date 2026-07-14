@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FLUTTER DASH DEBUG RUN — 息抜きモード</title>
+<style>
+  /* ============================================================
+     FLUTTER DASH DEBUG RUN
+     小テストシステム用 息抜きミニゲーム(単一HTMLファイル)
+     - SPACE / ↑ / タップ : ジャンプ
+     - ↓                : しゃがむ(空中では急降下)
+     - P                : 一時停止 / M : ミュート / R : リスタート
+     ============================================================ */
+  :root{
+    --bg:        #1b1e24;
+    --panel:     #282c34;
+    --panel2:    #21252b;
+    --line:      #3a3f4b;
+    --text:      #abb2bf;
+    --comment:   #5c6370;
+    --red:       #e06c75;
+    --orange:    #d19a66;
+    --yellow:    #e5c07b;
+    --green:     #98c379;
+    --cyan:      #56b6c2;
+    --blue:      #61afef;
+    --purple:    #c678dd;
+    --mono: ui-monospace, "Cascadia Code", "SF Mono", "JetBrains Mono", Consolas, "Courier New", monospace;
+  }
+  body.light{
+    --bg:      #e8e8e6;
+    --panel:   #fafafa;
+    --panel2:  #eaeaeb;
+    --line:    #d4d4d5;
+    --text:    #383a42;
+    --comment: #a0a1a7;
+    --red:     #e45649;
+    --orange:  #da8548;
+    --yellow:  #c18401;
+    --green:   #50a14f;
+    --cyan:    #0184bc;
+    --blue:    #4078f2;
+    --purple:  #a626a4;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ height:100%; }
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--mono);
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:14px; padding:18px 12px;
+    transition: background .35s ease, color .35s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ---- ターミナル風プロンプト ---- */
+  .prompt{
+    width:100%; max-width:940px;
+    font-size:13px; color:var(--comment);
+    user-select:none;
+  }
+  .prompt .user{ color:var(--green); }
+  .prompt .path{ color:var(--blue); }
+  .prompt .cmd{ color:var(--text); }
+
+  /* ---- エディタウィンドウ ---- */
+  .window{
+    width:100%; max-width:940px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow:0 18px 50px rgba(0,0,0,.45);
+    transition: background .35s ease, border-color .35s ease;
+  }
+  body.light .window{ box-shadow:0 18px 50px rgba(0,0,0,.15); }
+
+  .titlebar{
+    display:flex; align-items:center; gap:10px;
+    padding:8px 12px;
+    background:var(--panel2);
+    border-bottom:1px solid var(--line);
+    transition: background .35s ease, border-color .35s ease;
+  }
+  .dots{ display:flex; gap:7px; }
+  .dot{ width:12px; height:12px; border-radius:50%; }
+  .dot.r{ background:#ff5f57; } .dot.y{ background:#febc2e; } .dot.g{ background:#28c840; }
+
+  .tab{
+    display:flex; align-items:center; gap:8px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-bottom:none;
+    border-radius:7px 7px 0 0;
+    padding:5px 14px 6px;
+    margin-bottom:-9px;
+    font-size:12.5px;
+    transition: background .35s ease, border-color .35s ease;
+  }
+  .tab .fn{ color:var(--yellow); }
+  .tab .mod{ color:var(--comment); font-size:10px; }
+
+  .actions{ margin-left:auto; display:flex; gap:6px; }
+  .actions button{
+    font-family:var(--mono);
+    background:transparent; color:var(--comment);
+    border:1px solid var(--line); border-radius:6px;
+    padding:3px 10px; font-size:12px; cursor:pointer;
+    transition:.15s;
+  }
+  .actions button:hover{ color:var(--text); border-color:var(--comment); }
+  .actions button:focus-visible{ outline:2px solid var(--blue); outline-offset:1px; }
+
+  /* ---- ゲーム画面 ---- */
+  .stage{ position:relative; background:var(--panel); transition:background .35s ease; }
+  canvas{ display:block; width:100%; height:auto; cursor:pointer; }
+
+  /* トースト通知 */
+  .toast{
+    position:absolute; top:14px; right:14px;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    border-left:3px solid var(--green);
+    color:var(--text);
+    font-size:12.5px;
+    padding:8px 14px; border-radius:6px;
+    opacity:0; transform:translateY(-6px);
+    transition:opacity .25s ease, transform .25s ease;
+    pointer-events:none;
+    max-width:70%;
+  }
+  .toast.show{ opacity:1; transform:translateY(0); }
+  .toast.warn{ border-left-color:var(--yellow); }
+
+  /* ---- ステータスバー ---- */
+  .statusbar{
+    display:flex; align-items:center; gap:16px;
+    padding:5px 14px;
+    background:var(--panel2);
+    border-top:1px solid var(--line);
+    font-size:11.5px; color:var(--comment);
+    user-select:none;
+    transition: background .35s ease, border-color .35s ease;
+  }
+  .statusbar .branch{ color:var(--blue); }
+  .statusbar .bugs{ color:var(--green); }
+  .statusbar .right{ margin-left:auto; display:flex; gap:16px; }
+  @media (max-width:560px){
+    .statusbar .hide-sp{ display:none; }
+  }
+
+  .hint{
+    width:100%; max-width:940px;
+    font-size:12px; color:var(--comment);
+    user-select:none;
+  }
+
+  @keyframes shake{
+    0%,100%{ transform:translateX(0); }
+    20%{ transform:translateX(-5px); } 40%{ transform:translateX(5px); }
+    60%{ transform:translateX(-3px); } 80%{ transform:translateX(3px); }
+  }
+  .window.crash{ animation:shake .28s linear; }
+  @media (prefers-reduced-motion: reduce){
+    .window.crash{ animation:none; }
+    .toast{ transition:opacity .25s ease; transform:none; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="prompt">
+    <span class="user">student@lab</span>:<span class="path">~/quiz-system</span>$
+    <span class="cmd">flutter run kyukei <span style="color:var(--comment)"># 息抜きモード起動</span></span>
+  </div>
+
+  <div class="window" id="window">
+    <div class="titlebar">
+      <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+      <div class="tab"><span class="fn">dash_run.dart</span> <span class="mod">● 未保存</span></div>
+      <div class="actions">
+        <button id="muteBtn" title="ミュート切替 (M)" aria-label="ミュート切替">🔊</button>
+        <button id="restartBtn" title="git reset --hard (R)" aria-label="リスタート">⟳ reset</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <canvas id="game" width="900" height="300" aria-label="FlutterのマスコットDashがBugを避けて走るゲーム"></canvas>
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <div class="statusbar">
+      <span class="branch"> main*</span>
+      <span class="bugs" id="stBugs">🐛 fixed: 0</span>
+      <span class="hide-sp" id="stLn">Ln 1, Col 1</span>
+      <div class="right">
+        <span class="hide-sp">UTF-8</span>
+        <span class="hide-sp">LF</span>
+        <span>💙 dash v2.0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">// 操作: [SPACE / ↑ / タップ] ジャンプ · [↓] しゃがむ · [P] 一時停止 · [M] ミュート · [R] リスタート</div>
+
+<script>
+'use strict';
+/* ============================================================
+   FLUTTER DASH DEBUG RUN — main script
+   Flutter のマスコット Dash が Bug や Error を避けて走る。
+   スコアはメモリ上に保持。自サーバーに設置する場合は
+   loadHiScore / saveHiScore 内の localStorage 行を有効化してOK。
+   ============================================================ */
+
+// ---------- キャンバス ----------
+const cvs = document.getElementById('game');
+const ctx = cvs.getContext('2d');
+const W = 900, H = 300;         // 論理サイズ
+const G = 252;                  // 地面の y 座標
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+cvs.width  = W * DPR;
+cvs.height = H * DPR;
+ctx.imageSmoothingEnabled = false;
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- カラーパレット(ダーク / ライトテーマ) ----------
+const PALETTES = {
+  dark: {
+    panel:'#282c34', line:'#3a3f4b', text:'#abb2bf', comment:'#5c6370',
+    red:'#e06c75', orange:'#d19a66', yellow:'#e5c07b', green:'#98c379',
+    cyan:'#56b6c2', blue:'#61afef', purple:'#c678dd'
+  },
+  light: {
+    panel:'#fafafa', line:'#d4d4d5', text:'#383a42', comment:'#a0a1a7',
+    red:'#e45649', orange:'#da8548', yellow:'#c18401', green:'#50a14f',
+    cyan:'#0184bc', blue:'#4078f2', purple:'#a626a4'
+  }
+};
+let C = Object.assign({}, PALETTES.dark);   // 現在の描画色
+let themeName = 'dark';
+let themeFrom = null, themeTo = null, themeT = 1;
+
+function hexLerp(a, b, t){
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const r = Math.round(((pa>>16)&255) + (((pb>>16)&255) - ((pa>>16)&255)) * t);
+  const g = Math.round(((pa>>8)&255)  + (((pb>>8)&255)  - ((pa>>8)&255))  * t);
+  const bl= Math.round((pa&255)       + ((pb&255)       - (pa&255))       * t);
+  return '#' + ((1<<24) + (r<<16) + (g<<8) + bl).toString(16).slice(1);
+}
+function setTheme(name){
+  if (name === themeName) return;
+  themeName = name;
+  themeFrom = Object.assign({}, C);
+  themeTo   = PALETTES[name];
+  themeT    = 0;
+  document.body.classList.toggle('light', name === 'light');
+  showToast(name === 'light'
+    ? '⚠ light theme が有効になりました(まぶしい)'
+    : '✓ dark theme に復帰しました', name === 'light');
+}
+function tickTheme(dt){
+  if (themeT >= 1) return;
+  themeT = Math.min(1, themeT + dt / 0.35);
+  for (const k in themeTo) C[k] = hexLerp(themeFrom[k], themeTo[k], themeT);
+}
+
+// ---------- サウンド(WebAudio ミニシンセ) ----------
+let audioCtx = null, muted = false;
+function ensureAudio(){
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function beep(freq, dur, type, vol, slideTo){
+  if (muted || !audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type || 'square';
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  gain.gain.setValueAtTime(vol || 0.05, t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+const sfx = {
+  jump(){ beep(560, 0.10, 'square', 0.045, 760); },
+  milestone(){ beep(880, 0.07, 'square', 0.04); setTimeout(()=>beep(1175, 0.09, 'square', 0.04), 80); },
+  crash(){ beep(300, 0.35, 'sawtooth', 0.07, 70); },
+};
+
+// ---------- Flutter Dash(ピクセルアート) ----------
+// 凡例: b=Flutterブルー d=Dartブルー(尾羽・翼) l=おなか t=トサカ o=くちばし/足 k=瞳 w=白目 .=透過
+const DUCK_COLORS = { b:'#54c5f8', d:'#0175c2', l:'#d9f2ff', t:'#8a5f3e', o:'#e8a33d', k:'#20313a', w:'#ffffff' };
+const PX = 3; // 1セルのピクセルサイズ
+
+const MAP_RUN_BODY = [
+  '..........tt..........',
+  '.........tt...........',
+  '.......bbbbbbbb.......',
+  '......bbbbbbbbbb......',
+  '.....bbbbbwwkwbbb.....',
+  '....bbbbbbwwkwbbboo...',
+  '.d..bbbbbbbwwbbbboo...',
+  '.ddbbbbbbbbbbbbbb.....',
+  '.dddbbddbbbbllllbb....',
+  '..ddbbdddbbllllllb....',
+  '...bbbbddbbllllllb....',
+  '....bbbbbbbllllbb.....',
+  '.....bbbbbbbbbb.......',
+];
+const LEGS_A = [
+  '.......oo...oo........',
+  '.......oo...oo........',
+];
+const LEGS_B = [
+  '......oo.....oo.......',
+  '.....oo.......oo......',
+];
+const LEGS_JUMP = [
+  '......oooo..oooo......',
+  '......................',
+];
+const MAP_CROUCH_BODY = [
+  '............tt........',
+  '......bbbbbbbbbb......',
+  '..d.bbbbbbbwwkwbbb....',
+  '.ddbbbbbbbbwwkwbbboo..',
+  '.dddbbddbbbbbwwbbboo..',
+  '..ddbbdddbbllllllbb...',
+  '...bbbbbbbbllllllbb...',
+  '....bbbbbbbbllllbb....',
+];
+const CLEGS_A = [
+  '......oo....oo........',
+  '......oo....oo........',
+];
+const CLEGS_B = [
+  '.....oo......oo.......',
+  '....oo........oo......',
+];
+
+function renderSprite(rows){
+  const w = rows[0].length * PX, h = rows.length * PX;
+  const off = document.createElement('canvas');
+  off.width = w * DPR; off.height = h * DPR;
+  const c = off.getContext('2d');
+  c.scale(DPR, DPR);
+  rows.forEach((row, ry) => {
+    for (let rx = 0; rx < row.length; rx++) {
+      const col = DUCK_COLORS[row[rx]];
+      if (col) { c.fillStyle = col; c.fillRect(rx * PX, ry * PX, PX, PX); }
+    }
+  });
+  return { img: off, w, h };
+}
+const SPR = {
+  run1:   renderSprite(MAP_RUN_BODY.concat(LEGS_A)),
+  run2:   renderSprite(MAP_RUN_BODY.concat(LEGS_B)),
+  jump:   renderSprite(MAP_RUN_BODY.concat(LEGS_JUMP)),
+  crouch1:renderSprite(MAP_CROUCH_BODY.concat(CLEGS_A)),
+  crouch2:renderSprite(MAP_CROUCH_BODY.concat(CLEGS_B)),
+};
+const EYE = { x: 12.5 * PX, y: 5 * PX };          // 立ち姿の瞳の位置(死亡時の×目用)
+
+// ---------- ゲーム状態 ----------
+const STATE = { IDLE:0, RUN:1, DEAD:2, PAUSE:3 };
+let state = STATE.IDLE;
+let prevStateBeforePause = STATE.IDLE;
+
+const duck = {
+  x: 70, y: G - SPR.run1.h,
+  vy: 0, onGround: true, crouch: false,
+  animT: 0,
+};
+const GRAVITY = 2300;
+const JUMP_V  = -790;
+const FAST_FALL = 2600;
+
+let speed = 340;                 // スクロール速度 px/s
+const SPEED_MAX = 800;
+let score = 0, hiScore = 0, bugsFixed = 0;
+let lastMilestone = 0;
+let scoreFlashT = 0;
+let deathTime = 0;
+let deathMsg = '';
+let jumpBufferedAt = -1;         // ジャンプ先行入力
+
+// ハイスコア(セッション内保持)
+// ※ 自分のサーバーに設置するなら下の localStorage 行を有効化:
+function loadHiScore(){
+  // try { return +(localStorage.getItem('duckRunHi') || 0); } catch(e){}
+  return 0;
+}
+function saveHiScore(v){
+  // try { localStorage.setItem('duckRunHi', String(v)); } catch(e){}
+}
+hiScore = loadHiScore();
+
+// ---------- 障害物 ----------
+// kind: 'chip'=単語トークン / 'stack'=スタックトレース / 'fly'=浮遊(しゃがみ回避)
+const OBSTACLE_TYPES = [
+  { kind:'chip',  text:';',          color:'red',    minScore:0,   note:'セミコロン忘れ' },
+  { kind:'chip',  text:'Bug',        color:'red',    minScore:0,   squiggle:true },
+  { kind:'chip',  text:'Error',      color:'red',    minScore:0 },
+  { kind:'chip',  text:'NaN',        color:'yellow', minScore:60 },
+  { kind:'chip',  text:'null',       color:'purple', minScore:60 },
+  { kind:'overflow', text:'OVERFLOW', color:'yellow', minScore:200 },
+  { kind:'chip',  text:'TypeError',  color:'red',    minScore:250, squiggle:true },
+  { kind:'stack', text:'stack',      color:'red',    minScore:300 },
+  { kind:'fly',   text:'Deprecated', color:'yellow', minScore:150 },
+  { kind:'fly',   text:'Warning',    color:'yellow', minScore:400 },
+];
+let obstacles = [];
+let distSinceSpawn = 0;
+let nextGap = 400;
+
+function tokenFont(size){ return 'bold ' + size + 'px ui-monospace, Consolas, monospace'; }
+
+function spawnObstacle(){
+  const pool = OBSTACLE_TYPES.filter(t => score >= t.minScore);
+  const type = pool[Math.floor(Math.random() * pool.length)];
+  const o = { type, x: W + 40, passed:false, bob: Math.random() * Math.PI * 2 };
+
+  if (type.kind === 'chip') {
+    ctx.font = tokenFont(20);
+    const tw = ctx.measureText(type.text).width;
+    o.w = Math.max(34, tw + 26);
+    o.h = type.text === ';' ? 50 : 42;
+    o.y = G - o.h;
+  } else if (type.kind === 'stack') {
+    o.lines = ['Exception: bug', '#0  main()', '#1  runApp()'];
+    o.w = 136; o.h = 76;
+    o.y = G - o.h;
+  } else if (type.kind === 'overflow') {
+    o.w = 150; o.h = 38;
+    o.y = G - o.h;
+  } else { // fly
+    ctx.font = tokenFont(16);
+    const tw = ctx.measureText(type.text).width;
+    o.w = tw + 24; o.h = 32;
+    o.y = G - 36 - o.h;   // 立つと当たる・しゃがむと避けられる高さ
+  }
+  obstacles.push(o);
+}
+
+// ---------- 背景の装飾 ----------
+const BG_SNIPPETS = ['{ }', '</>', 'setState()', 'TODO:', '=>', 'hot reload', 'Widget build()', '/* fix me */', 'pubspec.yaml', 'async/await'];
+let bgItems = [];
+function initBg(){
+  bgItems = [];
+  if (reducedMotion) return;
+  for (let i = 0; i < 7; i++) {
+    bgItems.push({
+      text: BG_SNIPPETS[Math.floor(Math.random() * BG_SNIPPETS.length)],
+      x: Math.random() * W,
+      y: 24 + Math.random() * 140,
+      depth: 0.15 + Math.random() * 0.25,
+    });
+  }
+}
+initBg();
+
+// 地面の飾り(小さな記号が流れる)
+let groundMarks = [];
+for (let i = 0; i < 26; i++) {
+  groundMarks.push({ x: Math.random() * W, ch: '._-'[Math.floor(Math.random()*3)], dy: 8 + Math.random() * 20 });
+}
+
+// ---------- メッセージ ----------
+const MILESTONE_MSGS = [
+  '✓ widget tests: 128 passed',
+  '🔥 hot reload 完了 (0.3s)',
+  '✓ flutter build: succeeded',
+  '☕ コーヒー補給 +1',
+  '✓ dart analyze: No issues found!',
+  '📈 進捗どうですか → 順調です',
+  '🚀 deploy 完了しました',
+];
+const DEATH_MSGS = [
+  'Segmentation fault (core dumped)',
+  'Unhandled exception: NoSuchMethodError: fly()',
+  'Null check operator used on a null value',
+  'A RenderFlex overflowed by 99999 pixels',
+  'FATAL: Dash はバグの討伐に失敗しました',
+];
+
+// ---------- トースト ----------
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function showToast(msg, warn){
+  toastEl.textContent = msg;
+  toastEl.classList.toggle('warn', !!warn);
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+// ---------- 入力 ----------
+function doJump(){
+  if (state === STATE.IDLE) { startGame(); return; }
+  if (state === STATE.DEAD) {
+    if (performance.now() - deathTime > 450) restart();
+    return;
+  }
+  if (state !== STATE.RUN) return;
+  if (duck.onGround) {
+    duck.vy = JUMP_V;
+    duck.onGround = false;
+    duck.crouch = false;
+    sfx.jump();
+  } else {
+    jumpBufferedAt = performance.now();   // 先行入力(接地直後に発動)
+  }
+}
+function setCrouch(on){
+  if (state !== STATE.RUN) return;
+  duck.crouch = on;
+}
+function startGame(){
+  state = STATE.RUN;
+  ensureAudio();
+}
+function restart(){
+  obstacles = [];
+  distSinceSpawn = 0; nextGap = 400;
+  speed = 340; score = 0; bugsFixed = 0; lastMilestone = 0;
+  duck.y = G - SPR.run1.h; duck.vy = 0; duck.onGround = true; duck.crouch = false;
+  setTheme('dark');
+  state = STATE.RUN;
+  ensureAudio();
+}
+function togglePause(){
+  if (state === STATE.RUN) { prevStateBeforePause = state; state = STATE.PAUSE; }
+  else if (state === STATE.PAUSE) { state = prevStateBeforePause; lastTime = performance.now(); }
+}
+function toggleMute(){
+  muted = !muted;
+  document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊';
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  switch (e.code) {
+    case 'Space': case 'ArrowUp': case 'KeyW':
+      e.preventDefault(); ensureAudio(); doJump(); break;
+    case 'ArrowDown': case 'KeyS':
+      e.preventDefault();
+      if (!duck.onGround) duck.vy = Math.max(duck.vy, 300); // 急降下
+      setCrouch(true); break;
+    case 'KeyP': case 'Escape': togglePause(); break;
+    case 'KeyM': toggleMute(); break;
+    case 'KeyR': if (state !== STATE.IDLE) restart(); break;
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') setCrouch(false);
+  // 早めにキーを離すと低いジャンプ(可変ジャンプ)
+  if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') && duck.vy < -260) {
+    duck.vy = -260;
+  }
+});
+cvs.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); doJump(); });
+document.getElementById('restartBtn').addEventListener('click', () => { ensureAudio(); restart(); });
+document.getElementById('muteBtn').addEventListener('click', toggleMute);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state === STATE.RUN) togglePause();
+});
+
+// ---------- 当たり判定 ----------
+function duckHitbox(){
+  if (duck.crouch && duck.onGround) {
+    return { x: duck.x + 10, y: G - 26, w: 48, h: 24 };
+  }
+  return { x: duck.x + 8, y: duck.y + 5, w: 44, h: SPR.run1.h - 8 };
+}
+function hit(a, o){
+  const p = 5; // 少し甘めに(理不尽死を防ぐ)
+  return a.x < o.x + o.w - p && a.x + a.w > o.x + p &&
+         a.y < o.y + o.h - p && a.y + a.h > o.y + p;
+}
+
+// ---------- 更新 ----------
+function update(dt){
+  tickTheme(dt);
+  if (state !== STATE.RUN) return;
+
+  // スピードとスコア
+  speed = Math.min(SPEED_MAX, speed + 3.4 * dt * 10);
+  score += speed * dt * 0.026;
+
+  // マイルストーン(100点ごと)
+  if (Math.floor(score / 100) > lastMilestone) {
+    lastMilestone = Math.floor(score / 100);
+    scoreFlashT = 0.9;
+    sfx.milestone();
+    showToast(MILESTONE_MSGS[lastMilestone % MILESTONE_MSGS.length] + '  (+' + lastMilestone * 100 + ')');
+  }
+  scoreFlashT = Math.max(0, scoreFlashT - dt);
+
+  // 500点ごとにテーマ反転(ライトテーマの恐怖)
+  setTheme(Math.floor(score / 500) % 2 === 1 ? 'light' : 'dark');
+
+  // ダック物理
+  if (!duck.onGround) {
+    duck.vy += (duck.crouch ? FAST_FALL : GRAVITY) * dt;
+    duck.y += duck.vy * dt;
+    if (duck.y >= G - SPR.run1.h) {
+      duck.y = G - SPR.run1.h;
+      duck.vy = 0;
+      duck.onGround = true;
+      // ジャンプ先行入力の消化
+      if (performance.now() - jumpBufferedAt < 90) { jumpBufferedAt = -1; doJump(); }
+    }
+  }
+  duck.animT += dt * (speed / 55);
+
+  // 障害物スポーン
+  distSinceSpawn += speed * dt;
+  if (distSinceSpawn > nextGap) {
+    spawnObstacle();
+    distSinceSpawn = 0;
+    nextGap = 240 + speed * 0.5 + Math.random() * 300;
+  }
+
+  // 障害物移動・判定
+  const hb = duckHitbox();
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const o = obstacles[i];
+    o.x -= speed * dt;
+    if (o.type.kind === 'fly') o.bob += dt * 5;
+    if (!o.passed && o.x + o.w < duck.x) { o.passed = true; bugsFixed++; }
+    if (o.x + o.w < -60) { obstacles.splice(i, 1); continue; }
+    if (hit(hb, { x:o.x, y: o.y + (o.type.kind==='fly' ? Math.sin(o.bob)*3 : 0), w:o.w, h:o.h })) {
+      die();
+    }
+  }
+
+  // 背景
+  for (const b of bgItems) {
+    b.x -= speed * b.depth * dt;
+    if (b.x < -120) { b.x = W + Math.random() * 120; b.y = 24 + Math.random() * 140; }
+  }
+  for (const m of groundMarks) {
+    m.x -= speed * dt;
+    if (m.x < -10) m.x = W + Math.random() * 30;
+  }
+}
+
+function die(){
+  state = STATE.DEAD;
+  deathTime = performance.now();
+  deathMsg = DEATH_MSGS[Math.floor(Math.random() * DEATH_MSGS.length)];
+  sfx.crash();
+  const sc = Math.floor(score);
+  if (sc > hiScore) { hiScore = sc; saveHiScore(sc); }
+  if (!reducedMotion) {
+    const win = document.getElementById('window');
+    win.classList.remove('crash'); void win.offsetWidth; win.classList.add('crash');
+  }
+}
+
+// ---------- 描画 ----------
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function hexA(hex, a){
+  const p = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((p>>16)&255) + ',' + ((p>>8)&255) + ',' + (p&255) + ',' + a + ')';
+}
+
+function drawObstacle(o){
+  const col = C[o.type.color];
+  const bobY = o.type.kind === 'fly' ? Math.sin(o.bob) * 3 : 0;
+  const x = o.x, y = o.y + bobY;
+
+  ctx.fillStyle = hexA(col, 0.13);
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 2;
+  roundRect(x, y, o.w, o.h, 6);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = col;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (o.type.kind === 'chip') {
+    ctx.font = tokenFont(o.type.text === ';' ? 30 : 20);
+    ctx.fillText(o.type.text, x + o.w / 2, y + o.h / 2 + 1);
+    if (o.type.squiggle) {           // エディタ風の赤い波線
+      ctx.beginPath();
+      const sy = y + o.h - 9;
+      for (let sx = 0; sx <= o.w - 24; sx += 4) {
+        const yy = sy + Math.sin(sx * 0.9) * 2;
+        sx === 0 ? ctx.moveTo(x + 12 + sx, yy) : ctx.lineTo(x + 12 + sx, yy);
+      }
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+  } else if (o.type.kind === 'stack') {
+    ctx.font = tokenFont(14);
+    ctx.textAlign = 'left';
+    o.lines.forEach((ln, i) => ctx.fillText(ln, x + 12, y + 20 + i * 20));
+  } else if (o.type.kind === 'overflow') {
+    // Flutter名物: RenderFlex overflow の黄黒ストライプバナー
+    ctx.save();
+    roundRect(x, y, o.w, o.h, 5);
+    ctx.clip();
+    ctx.fillStyle = '#f9d423';
+    ctx.fillRect(x, y, o.w, o.h);
+    ctx.fillStyle = '#1c1c1c';
+    for (let sx = -o.h; sx < o.w; sx += 22) {
+      ctx.beginPath();
+      ctx.moveTo(x + sx, y + o.h);
+      ctx.lineTo(x + sx + o.h, y);
+      ctx.lineTo(x + sx + o.h + 11, y);
+      ctx.lineTo(x + sx + 11, y + o.h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(28,28,28,0.85)';
+    ctx.fillRect(x + 5, y + o.h / 2 - 9, o.w - 10, 18);
+    ctx.fillStyle = '#f9d423';
+    ctx.font = tokenFont(11);
+    ctx.fillText('OVERFLOWED BY 42 PX', x + o.w / 2, y + o.h / 2 + 1);
+    ctx.restore();
+  } else { // fly
+    ctx.font = tokenFont(16);
+    ctx.fillText(o.type.text, x + o.w / 2, y + o.h / 2 + 1);
+    // 取り消し線 = deprecated
+    const tw = ctx.measureText(o.type.text).width;
+    ctx.beginPath();
+    ctx.moveTo(x + o.w / 2 - tw / 2 - 2, y + o.h / 2);
+    ctx.lineTo(x + o.w / 2 + tw / 2 + 2, y + o.h / 2);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // 小さな羽ばたき表現
+    ctx.font = tokenFont(10);
+    ctx.fillText(Math.sin(o.bob * 2) > 0 ? '\\' : '/', x - 8, y + 8);
+  }
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawDuck(){
+  let spr;
+  if (!duck.onGround) spr = SPR.jump;
+  else if (duck.crouch) spr = (Math.floor(duck.animT) % 2 === 0) ? SPR.crouch1 : SPR.crouch2;
+  else if (state === STATE.IDLE || state === STATE.DEAD || state === STATE.PAUSE) spr = SPR.run1;
+  else spr = (Math.floor(duck.animT) % 2 === 0) ? SPR.run1 : SPR.run2;
+
+  const y = (duck.crouch && duck.onGround) ? G - spr.h : duck.y + (SPR.run1.h - spr.h);
+  ctx.drawImage(spr.img, duck.x, y, spr.w, spr.h);
+
+  // 死亡時: ×目
+  if (state === STATE.DEAD) {
+    const ex = duck.x + EYE.x, ey = y + EYE.y;
+    ctx.strokeStyle = C.red;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ex - 4, ey - 4); ctx.lineTo(ex + 4, ey + 4);
+    ctx.moveTo(ex + 4, ey - 4); ctx.lineTo(ex - 4, ey + 4);
+    ctx.stroke();
+  }
+}
+
+function pad5(n){ return String(Math.floor(n)).padStart(5, '0'); }
+
+function draw(){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = C.panel;
+  ctx.fillRect(0, 0, W, H);
+
+  // 背景コード片
+  ctx.font = tokenFont(13);
+  for (const b of bgItems) {
+    ctx.fillStyle = hexA(C.comment, 0.28);
+    ctx.fillText(b.text, b.x, b.y);
+  }
+
+  // 地面
+  ctx.strokeStyle = C.line;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, G + 2); ctx.lineTo(W, G + 2); ctx.stroke();
+  ctx.fillStyle = hexA(C.comment, 0.5);
+  ctx.font = tokenFont(11);
+  for (const m of groundMarks) ctx.fillText(m.ch, m.x, G + m.dy);
+
+  // 障害物
+  for (const o of obstacles) drawObstacle(o);
+
+  // ダック
+  drawDuck();
+
+  // スコア(マイルストーン直後は点滅)
+  const blink = scoreFlashT > 0 && Math.floor(scoreFlashT * 10) % 2 === 0;
+  ctx.font = tokenFont(16);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = C.comment;
+  if (hiScore > 0) ctx.fillText('HI ' + pad5(hiScore), W - 130, 30);
+  ctx.fillStyle = blink ? C.green : C.text;
+  ctx.fillText(pad5(score), W - 20, 30);
+  ctx.textAlign = 'left';
+
+  // ステート別オーバーレイ
+  if (state === STATE.IDLE) {
+    ctx.fillStyle = C.comment;
+    ctx.font = tokenFont(15);
+    ctx.fillText('// Flutter Dash Debug Run', 180, 120);
+    ctx.fillStyle = C.text;
+    ctx.fillText('// SPACE または タップで実行', 180, 146);
+    if (Math.floor(performance.now() / 500) % 2 === 0) {
+      ctx.fillStyle = C.green;
+      ctx.fillText('▌', 180 + ctx.measureText('// SPACE または タップで実行').width + 4, 146);
+    }
+    ctx.fillStyle = hexA(C.comment, 0.8);
+    ctx.font = tokenFont(12);
+    ctx.fillText('// ヒント: 「Deprecated」は [↓] でしゃがんで回避', 180, 172);
+  }
+  else if (state === STATE.DEAD) {
+    ctx.fillStyle = hexA(C.panel, 0.72);
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = C.red;
+    ctx.font = tokenFont(15);
+    ctx.fillText(deathMsg, W / 2, 96);
+    ctx.fillStyle = C.text;
+    ctx.font = tokenFont(34);
+    ctx.fillText('G A M E   O V E R', W / 2, 142);
+    ctx.font = tokenFont(15);
+    ctx.fillStyle = C.comment;
+    ctx.fillText('SCORE ' + pad5(score) + '   /   🐛 fixed: ' + bugsFixed, W / 2, 174);
+    if (performance.now() - deathTime > 450 && Math.floor(performance.now() / 550) % 2 === 0) {
+      ctx.fillStyle = C.green;
+      ctx.fillText('[SPACE / タップ] で git reset --hard', W / 2, 208);
+    }
+    ctx.textAlign = 'left';
+  }
+  else if (state === STATE.PAUSE) {
+    ctx.fillStyle = hexA(C.panel, 0.72);
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = C.text;
+    ctx.font = tokenFont(24);
+    ctx.fillText('⏸ PAUSED', W / 2, 140);
+    ctx.font = tokenFont(14);
+    ctx.fillStyle = C.comment;
+    ctx.fillText('// [P] で再開', W / 2, 168);
+    ctx.textAlign = 'left';
+  }
+}
+
+// ---------- ステータスバー ----------
+const stBugs = document.getElementById('stBugs');
+const stLn = document.getElementById('stLn');
+let statusTick = 0;
+function updateStatusbar(dt){
+  statusTick += dt;
+  if (statusTick < 0.15) return;
+  statusTick = 0;
+  stBugs.textContent = '🐛 fixed: ' + bugsFixed;
+  stLn.textContent = 'Ln ' + Math.floor(score) + ', Col ' + Math.floor(speed);
+}
+
+// ---------- メインループ ----------
+let lastTime = performance.now();
+function loop(now){
+  let dt = (now - lastTime) / 1000;
+  lastTime = now;
+  if (dt > 0.05) dt = 0.05;      // タブ復帰などの巨大 dt を抑制
+  update(dt);
+  updateStatusbar(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

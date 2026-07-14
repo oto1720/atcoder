@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>小テスト | 小テストシステム</title>
+    <link rel="stylesheet" href="mystyle.css" type="text/css">
+</head>
+
+<body data-page="exam">
+    <!-- 常時表示（sticky）：進捗バー＋経過タイマー -->
+    <header id="exam-header" class="exam-header">
+        <div class="progress-wrap">
+            <div class="progress">
+                <div id="progress-bar" class="progress-bar"></div>
+                <!-- F-K3: ゴースト（自己ベスト）の現在位置マーカー -->
+                <div id="ghost-marker" class="ghost-marker hide"></div>
+            </div>
+            <span id="progress-label" class="progress-label num">1 / 6</span>
+            <span id="ghost-label" class="ghost-label num hide"></span>
+        </div>
+        <span id="timer" class="num">⏱ 00:00</span>
+    </header>
+
+    <div class="container">
+        <form id="exam-form" name="answer">
+            <!-- 受験者情報（index.html のモーダルで入力済み → myscript.js がセット） -->
+            <input type="hidden" name="student_id">
+            <input type="hidden" name="student_name">
+
+            <!-- 問1 -->
+            <div id="q01-div" class="step">
+                <p class="mondai">
+                    (1) 次の JavaScript の実行結果は？<br>
+                    <code>console.log(1 + "2" + 3);</code>
+                </p>
+                <div class="choice">
+                    <input type="radio" value="123" id="q01-1" name="q01">
+                    <label for="q01-1">"123"</label>
+                </div>
+                <div class="choice">
+                    <input type="radio" value="6" id="q01-2" name="q01">
+                    <label for="q01-2">6</label>
+                </div>
+                <div class="choice">
+                    <input type="radio" value="15" id="q01-3" name="q01">
+                    <label for="q01-3">"15"</label>
+                </div>
+                <div class="choice">
+                    <input type="radio" value="33" id="q01-4" name="q01">
+                    <label for="q01-4">33</label>
+                </div>
+                <div class="confidence">
+                    <label for="conf-q01">自信度 <span id="conf-q01-val">50%</span></label>
+                    <input type="range" id="conf-q01" min="0" max="100" step="10" value="50">
+                </div>
+            </div>
+
+            <!-- 問2 テキスト -->
+            <div id="q02-div" class="step">
+                <p class="mondai">
+                    (2) HTTP ステータスコードで「Not Found（要求したページが見つからない）」を表す
+                    3桁の数字を、半角で答えよ。
+                </p>
+                <input type="text" id="q02" name="q02" placeholder="例: 200" inputmode="numeric">
+                <div class="confidence">
+                    <label for="conf-q02">自信度 <span id="conf-q02-val">50%</span></label>
+                    <input type="range" id="conf-q02" min="0" max="100" step="10" value="50">
+                </div>
+            </div>
+
+            <!-- 問3 プルダウン -->
+            <div id="q03-div" class="step">
+                <p class="mondai">
+                    (3) 次の Python の実行結果は？<br>
+                    <code>print(2 ** 3 ** 2)</code>
+                </p>
+                <select aria-label="q03" name="q03" id="q03">
+                    <option selected value="">ここから回答を選ぶこと</option>
+                    <option value="512">512</option>
+                    <option value="64">64</option>
+                    <option value="729">729</option>
+                    <option value="エラー">エラー</option>
+                </select>
+                <div class="confidence">
+                    <label for="conf-q03">自信度 <span id="conf-q03-val">50%</span></label>
+                    <input type="range" id="conf-q03" min="0" max="100" step="10" value="50">
+                </div>
+            </div>
+
+            <!-- 問4 チェックボックス（複数解答） -->
+            <div id="q04-div" class="step">
+                <p class="mondai">
+                    (4) JavaScript で falsy（偽と評価される）値を<strong>すべて</strong>選べ。
+                </p>
+                <div class="choice">
+                    <input type="checkbox" value="0" id="q04-1" name="q04">
+                    <label for="q04-1">0（数値ゼロ）</label>
+                </div>
+                <div class="choice">
+                    <input type="checkbox" value="empty-string" id="q04-2" name="q04">
+                    <label for="q04-2">""（空文字列）</label>
+                </div>
+                <div class="choice">
+                    <input type="checkbox" value="string-0" id="q04-3" name="q04">
+                    <label for="q04-3">"0"（文字列のゼロ）</label>
+                </div>
+                <div class="choice">
+                    <input type="checkbox" value="empty-array" id="q04-4" name="q04">
+                    <label for="q04-4">[]（空配列）</label>
+                </div>
+                <div class="choice">
+                    <input type="checkbox" value="null" id="q04-5" name="q04">
+                    <label for="q04-5">null</label>
+                </div>
+                <div class="choice">
+                    <input type="checkbox" value="NaN" id="q04-6" name="q04">
+                    <label for="q04-6">NaN</label>
+                </div>
+                <div class="confidence">
+                    <label for="conf-q04">自信度 <span id="conf-q04-val">50%</span></label>
+                    <input type="range" id="conf-q04" min="0" max="100" step="10" value="50">
+                </div>
+            </div>
+
+            <!-- 問5 テキストエリア（採点対象外） -->
+            <div id="q05-div" class="step">
+                <p class="mondai">
+                    (5) この小テストの感想や、難しかった問題を書こう。
+                    <span class="progress-label">※この問は採点対象外です</span>
+                </p>
+                <textarea placeholder="ここに感想を複数行で書く" id="q05" name="q05"></textarea>
+            </div>
+
+            <!-- 問6 並べ替え（sequence・上級） -->
+            <div id="q06-div" class="step">
+                <p class="mondai">
+                    (6) ブラウザのアドレス欄に URL を入力してから Web ページが表示されるまでの処理を、
+                    実際に処理が行われる正しい順に並べ替えよ。（⠿ を持ってドラッグで入れ替え）
+                </p>
+                <ol id="seq-list" class="seq-list">
+                    <li data-id="ア">
+                        <span class="seq-text">HTTP リクエストをサーバに送信する</span>
+                        <button type="button" class="seq-handle" aria-label="ドラッグまたは矢印キーで並べ替え">⠿</button>
+                    </li>
+                    <li data-id="イ">
+                        <span class="seq-text">受け取った HTML を解釈し、画面に描画する（レンダリング）</span>
+                        <button type="button" class="seq-handle" aria-label="ドラッグまたは矢印キーで並べ替え">⠿</button>
+                    </li>
+                    <li data-id="ウ">
+                        <span class="seq-text">DNS でドメイン名を IP アドレスに変換する</span>
+                        <button type="button" class="seq-handle" aria-label="ドラッグまたは矢印キーで並べ替え">⠿</button>
+                    </li>
+                    <li data-id="エ">
+                        <span class="seq-text">サーバが HTML などのレスポンスを返す</span>
+                        <button type="button" class="seq-handle" aria-label="ドラッグまたは矢印キーで並べ替え">⠿</button>
+                    </li>
+                    <li data-id="オ">
+                        <span class="seq-text">TCP コネクションを確立する（3ウェイハンドシェイク）</span>
+                        <button type="button" class="seq-handle" aria-label="ドラッグまたは矢印キーで並べ替え">⠿</button>
+                    </li>
+                </ol>
+                <div class="confidence">
+                    <label for="conf-q06">自信度 <span id="conf-q06-val">50%</span></label>
+                    <input type="range" id="conf-q06" min="0" max="100" step="10" value="50">
+                </div>
+            </div>
+
+            <!-- ナビゲーション -->
+            <div class="exam-nav">
+                <button type="button" id="btn-prev" class="secondary">← 前へ</button>
+                <button type="button" id="btn-next">次へ →</button>
+                <button type="submit" id="btn-submit" class="hide">回答を送信</button>
+            </div>
+        </form>
+
+        <!-- 採点結果パネル（送信後に myscript.js が描画） -->
+        <div id="result-panel" class="hide"></div>
+    </div>
+
+    <script src="myscript.js" defer></script>
+</body>
+
+</html>

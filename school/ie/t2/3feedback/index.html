@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>課題2-3</title>
+
+    <link rel = "stylesheet" href="mystyle.css">
+</head>
+
+<body>
+    <h1>実験B 小テストシステム</h1>
+
+    <form onsubmit="handleSubmit(event)">
+
+        <fieldset>
+            <legend>解答者情報</legend>
+        <p>学籍番号：
+            <input type="text" name ="student_id" placeholder="tl000000">
+        </p>
+        <p>氏名：
+            <input type="text"  name ="student_name" placeholder="福大 太郎">
+        </p>
+        <button type="button" onclick="clickButton('q01-div')">
+            解答を始める
+        </button>
+
+        </fieldset>
+
+        <div id="q01-div" class="hide">
+        <hr>
+        <p id="q01-text">(1) Webページを記述する言語を選択肢から答えよ。<br>
+            
+            <input type="radio" name="q01" value="HTTP"> HTTP
+            <input type="radio" name="q01" value="HTML"> HTML
+            <input type="radio" name="q01" value="HND"> HND
+        </p>
+        <button type="button"onclick="clickButton('q02-div')">
+            次の問に解答する
+        </button>
+        </div>
+
+        <div id="q02-div" class="hide">
+        <hr>
+        <p id="q02-text">
+        (2) JavaScript Object Notation の略で、構造化データをテキスト形式で表現するための軽量なデータ交換フォーマットの名前を答えよ。
+        </p>
+        <input type="text" name="q02">
+        <button type="button"onclick="clickButton('q03-div')">
+            次の問に解答する
+        </button>
+        </div>
+
+        <div id="q03-div" class="hide">
+        <hr>
+
+        <p id="q03-text">
+            (3) Pythonでキーと値のペアを複数保持するデータ型は次のうちどれか？
+        </p>
+        <select name="q03">
+            <option>ここから回答を選ぶこと</option>
+            <option>リスト型</option>
+            <option>タプル型</option>
+            <option>辞書型</option>
+        </select>
+        <button type="button"onclick="clickButton('q04-div')">
+            次の問に解答する
+        </button>
+        </div>
+
+         <div id="q04-div" class="hide">
+        <hr>
+        <p id="q04-text">
+            (4) 次のプログラミング言語のうち、スクリプト言語と呼ばれるものをすべて答えよ。
+        </p>
+        <input type="checkbox" name="q04" value="Python"> Python
+        <input type="checkbox" name="q04" value="JavaScript"> JavaScript
+        <input type="checkbox" name="q04" value="C++"> C++
+        <input type="checkbox" name="q04" value="Java"> Java
+
+        <button type="button"onclick="clickButton('q05-div')">
+            次の問に解答する
+        </button>
+        </div>
+
+        <div id="q05-div" class="hide">
+        <hr>
+        <p id="q05-text">
+            (5) この小テストの感想を書こう。
+        </p>
+        <textarea name="q05" rows="3" cols="30"
+        placeholder="ここに感想を複数行で書く"></textarea>
+        <hr>
+
+        <button type="submit">解答を送信</button>
+        </div>
+    </form>
+
+    <script>
+    function clickButton(id) {
+        document.getElementById(id).classList.remove("hide");
+    }
+
+    async function handleSubmit(event) {
+        // submit対象のフォームオブジェクトの取得
+        const form = event.target;
+        
+        //　今回はJSONを送るだけでページ遷移させないので，
+        event.preventDefault();
+        
+        //　フォームの入力要素から値を取得してオブジェクト
+        const data = {
+            studentId: form.elements.student_id.value,
+            studentName: form.elements.student_name.value,
+            q01: form.elements.q01.value,
+            q02: form.elements.q02.value,
+            q03: form.elements.q03.value,
+            //　チェックボックスは複数データなので，少し複雑
+            q04: [...form.elements.q04].filter(x => x.checked).map(x => x.value),
+            q05: form.elements.q05.value,
+        };
+        
+        // ここでいったんdataオブジェクトの中身をログに出す
+        console.log(data);
+        
+        // 解答データJSON送信先URL（採点サーバプログラム）
+        const url = "../../api/saiten";
+        
+        // 解答データJSON送信処理
+        const response = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(data)
+        });
+        
+        // 採点サーバプログラムからの応答を受け取る
+        const result = await response.json();
+        
+        //　応答内容をログに出す
+        console.log(result);
+        // ここから正誤結果に応じてスタイルを切り替える処理を記述する 
+        for(let i = 1; i <= 5; i++) {
+            const key = "q0" + i; 
+            if (result[key]) {
+                const el = document.getElementById(key + "-text");
+                if (el) {
+                    el.classList.add("correct");
+                }
+            }
+        }
+    }
+    </script>
+</body>
+</html>
